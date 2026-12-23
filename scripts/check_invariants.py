@@ -3,7 +3,7 @@
 
     python3 check_invariants.py before.md after.md          # report; exit 1 if facts were dropped
     python3 check_invariants.py before.md after.md --json
-    python3 check_invariants.py before.md after.md --shorten --allow "Windows build was not tested"
+    python3 check_invariants.py before.md after.md --cut short --allow "Windows build was not tested"
 
 Compares two drafts and lists what the revision dropped or added among the things a style pass
 must not change:
@@ -18,9 +18,9 @@ must not change:
                known to be broken ("The migration was not run against production data.")
   hedges       sentences carrying may / might / could / probably / usually / often ... (content-word match)
 
-Dropped numbers, code, links or caveats are errors (exit 1). With --shorten, dropped numbers, code and
-links are listed as cuts to confirm instead, because shortening removes them by design; a dropped caveat
-is still an error. --allow TEXT marks a drop that contains TEXT as intended. Dropped names, quotes, negations and hedges are
+Dropped numbers, code, links or caveats are errors (exit 1). With --cut short or core, dropped numbers,
+code and links are listed as cuts to confirm instead, because shortening removes them by design; a dropped
+caveat is still an error. With --cut lossless, dropped names and quotes are errors too. --allow TEXT marks a drop that contains TEXT as intended. Dropped names, quotes, negations and hedges are
 warnings: a style pass may legitimately remove a generic hedge, but every removal should be a choice.
 Standard library only.
 """
@@ -134,9 +134,8 @@ def _sentence_kept(s: str, pool: list[str], thresh: float = 0.5) -> bool:
     return any(len(c & _cw(p)) / len(c) >= thresh for p in pool)
 
 
-def compare(before: str, after: str, allow: list[str] | None = None, shorten: bool = False) -> dict:
-    """allow: substrings of drops that are intended. shorten: dropped numbers/code/links are cuts to
-    confirm, not errors."""
+def compare(before: str, after: str, allow: list[str] | None = None, cut: str = "trim") -> dict:
+    """allow: substrings of drops that are intended. cut: the level the user asked for (CUT_LEVELS)."""
     b, a = extract(before), extract(after)
     out = {}
     for k in ("numbers", "code", "links", "names", "quotes"):
@@ -166,19 +165,25 @@ def compare(before: str, after: str, allow: list[str] | None = None, shorten: bo
         hit = [x for x in out[k]["dropped"] if any(y in x.lower().replace("’", "'") for y in allowed)]
         out[k]["dropped"] = [x for x in out[k]["dropped"] if x not in hit]
         out["allowed"] += [f"{k}: {x}" for x in hit]
-    soft = ("numbers", "code", "links") if shorten else ()
+    soft = ("numbers", "code", "links") if cut in ("short", "core") else ()
+    hard = ("numbers", "code", "links", "caveats") + (("names", "quotes") if cut == "lossless" else ())
     out["cuts"] = sum(len(out[k]["dropped"]) for k in soft)
-    out["errors"] = sum(len(out[k]["dropped"]) for k in ("numbers", "code", "links", "caveats") if k not in soft)
-    out["warnings"] = sum(len(out[k]["dropped"]) for k in ("names", "quotes", "negations", "hedges"))
+    out["errors"] = sum(len(out[k]["dropped"]) for k in hard if k not in soft)
+    out["warnings"] = sum(len(out[k]["dropped"]) for k in ("names", "quotes", "negations", "hedges") if k not in hard)
+    out["cut"] = cut
     return out
 
 
+CUT_LEVELS = ("lossless", "trim", "short", "core")
 KINDS = ("caveats", "numbers", "code", "links", "names", "quotes", "negations", "hedges")
 
 
 def render(res: dict, brief: bool = False) -> str:
-    lines = [f"INVARIANTS errors={res['errors']} (dropped numbers/code/links/caveats), warnings={res['warnings']} "
-             f"(dropped names/quotes/negations/hedges)"]
+    strict = res.get("cut") == "lossless"
+    lines = [f"INVARIANTS errors={res['errors']} (dropped numbers/code/links/caveats{'/names/quotes' if strict else ''}), "
+             f"warnings={res['warnings']} (dropped {'' if strict else 'names/quotes/'}negations/hedges)"]
+    if strict and res["warnings"]:
+        lines.append("  lossless: check that each sentence below still has its meaning somewhere in the revision")
     if res.get("cuts"):
         lines[0] += f", cuts to confirm={res['cuts']} (numbers/code/links)"
     if res["caveats"]["dropped"]:
@@ -203,7 +208,8 @@ def main(argv=None):
     ap.add_argument("before")
     ap.add_argument("after")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--shorten", action="store_true", help="the user asked for shorter text: list dropped numbers/code/links as cuts")
+    ap.add_argument("--cut", choices=CUT_LEVELS, default="trim", help="how much content the user allowed to go (default: trim)")
+    ap.add_argument("--shorten", dest="cut", action="store_const", const="short", help="same as --cut short")
     ap.add_argument("--allow", action="append", metavar="TEXT", help="a drop containing TEXT is intended (repeatable)")
     a = ap.parse_args(argv)
     texts = [open(p, encoding="utf-8").read() for p in (a.before, a.after)]
@@ -211,7 +217,7 @@ def main(argv=None):
         if not re.search(r"\w", t):
             print(f"check_invariants: {p} is empty, so nothing was checked", file=sys.stderr)
             return 2
-    res = compare(*texts, allow=a.allow, shorten=a.shorten)
+    res = compare(*texts, allow=a.allow, cut=a.cut)
     print(json.dumps(res, indent=2) if a.json else render(res))
     return 1 if res["errors"] else 0
 

@@ -13,7 +13,7 @@ python3 scripts/slop_scan.py draft.md -m participial_clauses --hits 20   # one m
 python3 scripts/slop_scan.py --list                          # every metric, its threshold, what it measures
 ```
 
-Exit codes: 0 when the check ran, 1 with `--before` when facts or caveats were dropped (or `--shorten` text isn't shorter), 2 when a file has no words to scan. Word counts leave out headings, tables and code.
+Exit codes: 0 when the check ran, 1 with `--before` when facts or caveats were dropped (or the text isn't shorter at `--cut short` or `core`), 2 when a file has no words to scan. Word counts leave out headings, tables and code.
 
 From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_length", Doc(text))`.
 
@@ -24,7 +24,7 @@ From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_l
 | `--before FILE` | Regression mode: fixed / still flagged / newly flagged metrics, word length and MTLD moving toward or away from human, own-family tells the revision added (with `--self`), and a facts check | Caught "close that gap" (85×) and other added tells in this repo's own rewrites |
 | `--prompt Q` | Enables `request_fit`: restated question, closing recap, length and length ratio against HC3 human medians | Length vs the ask is the request signal that grew across generations (human 142 words, ChatGPT-3.5 183, Claude 294 on the same questions). In the A/B neither arm shortened toward it, so *you* have to act on it |
 | `--durable` | Only the checks that held for every model in both Graphite and ELEPHANT | See `research.md` |
-| `--shorten` | With `--before`: the user asked for shorter text. Exits 1 if the revision isn't shorter, and lists dropped numbers, code and links as cuts to confirm instead of errors | In five weeks of use, 17 of 24 measured passes made the text longer, though about half the requests asked for shorter or simpler |
+| `--cut LEVEL` | With `--before`: how much content was allowed to go. `lossless`: dropped names and quotes are errors too. `trim` (default): dropped facts are errors. `short` and `core`: exits 1 if the revision isn't shorter, lists dropped numbers, code and links as cuts to confirm, and says so when little was cut (over 85% left at `short`, over 60% at `core`; both limits are set by hand). `--shorten` is the same as `--cut short` | In five weeks of use, 17 of 24 measured passes made the text longer, though about half the requests asked for shorter or simpler |
 | `--allow TEXT` | With `--before`: a dropped fact or caveat containing TEXT was removed on purpose. Repeatable. The report lists these so you can tell the user | |
 | `--genre` | chat, code, pr, comment, ui, docs, email, essay, academic, fiction, marketing thresholds | `pr`, `comment` and `ui` are set by hand, with no human corpus behind them |
 | `--baseline FILE` | Deltas against a human sample (voice anchor); enables `unattested_bigrams`, `js_divergence` | |
@@ -41,7 +41,7 @@ From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_l
 python3 scripts/check_invariants.py draft.md revised.md     # exit 1 if caveats, numbers, code or links were dropped
 ```
 
-Dropped caveats, numbers, code spans and links are errors. A caveat is a sentence saying that something was not run, not tested, skipped, unverified or known to be broken. It counts as kept if a reworded version survives. `--shorten` and `--allow` work as in `slop_scan.py`. Dropped names, quotes, negations and hedges are warnings: a pass may remove a generic hedge, but on purpose. Also flags *added* numbers and names, to catch invented facts. `--before` includes it.
+Dropped caveats, numbers, code spans and links are errors. A caveat is a sentence saying that something was not run, not tested, skipped, unverified or known to be broken. It counts as kept if a reworded version survives. `--cut` and `--allow` work as in `slop_scan.py`. Dropped names, quotes, negations and hedges are warnings: a pass may remove a generic hedge, but on purpose. Also flags *added* numbers and names, to catch invented facts. `--before` includes it.
 
 Evidence: on this repo's first eight rewrites it found real losses (`--insecure`, the `PUT /orders/123` example, "200 requests in two seconds", "400 seconds", `medium: Memory`) once list numbering and reformatted code stopped producing false alarms. In the A/B neither arm dropped a fact, so its benefit there was zero. Keep it as a cheap safety net.
 

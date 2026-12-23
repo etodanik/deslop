@@ -23,8 +23,17 @@ Settle these first. Ask only if you can't infer them.
 - **Voice anchor**: if the user has supplied their own writing, or the surrounding document has human-written parts, run the scanner on that and treat its profile as the target. Text written to match a real human sample ends up much closer to human style than text generated from a topic alone.
 - **Reader**: who opens this, what they already know, and what they need to do or understand afterwards. Write it down in one sentence, because the content step and the cold read both use it.
 - **Intensity**: `light` (lexicon, clichés, formatting), `standard` (default: the content step, then sentence grammar and rhythm), `deep` (may also rebuild the whole text in a new order). Default to `standard`.
-- **Shorter?** If the request also says shorten, simplify, minimal, tighten or concise, the text has to end up shorter. Cut whole points as described in step 3, and pass `--shorten` when you re-scan. Aim to lose at least a quarter. "Much" or "dramatically" means about half or more.
-- **Whose text it is**: in a draft you or another model wrote, cut and reorder freely. In the user's own writing, keep their wording and their points, and suggest content cuts instead of making them, unless they asked for shorter.
+- **Cut level**: how much of the content may go. It's separate from intensity, and you pass it to the re-scan as `--cut`.
+
+  | Level | What goes | Use it when they say |
+  |---|---|---|
+  | `lossless` | Nothing. Only the wording changes, and every fact, example and qualification stays. | "lossless", "don't cut anything", "keep everything"; always with `light` |
+  | `trim` (default) | Repetition, padding, and lines that tell this reader nothing. Every real point stays. | nothing about length, or "cut the fluff" |
+  | `short` | Also whole points this reader can do without: edge cases, mechanics, history, extra examples. Aim to lose at least a quarter. | "shorter", "simplify", "tighten", "concise" |
+  | `core` | Everything except the main point and what it can't be understood or acted on without. Usually half or less is left. | "core", "bare minimum", "minimalistic", "dramatically shorter" |
+
+  A level the user names wins over these cues, and so does a target like "100 words". The level overrides every other cutting instruction in this file, including the padding and aside rules, so never go past it. At `trim`, name the points you would cut at `short` in the report and leave them in. At `short`, keep an exception the reader is likely to need, such as who can lift a limit. At `core`, drop a limit unless most readers will hit it. Status caveats (step 3) survive at every level.
+- **Whose text it is**: in a draft you or another model wrote, cut and reorder freely. In the user's own writing, keep their wording and their points, and at `trim` cut only plain repetition and padding. If you can't tell who wrote it, treat it as the user's.
 - **Invariants**: facts, numbers, names, claims, code, quotes and links stay unchanged. Never invent anecdotes, opinions, data or first-person experience to make text "sound human". If a passage needs a concrete example the source lacks, mark it `[example needed]`. Don't fabricate one.
 
 ### 2. Scan
@@ -50,9 +59,9 @@ Optional, with `deslop/.venv`: `.venv/bin/python scripts/deep_scan.py draft.md` 
 Skip this at `light`. Otherwise go through the draft with your one-sentence reader in mind, before changing any wording:
 
 1. **Say the main point in one sentence.** If you can't, the draft has no center yet. Find it in the source, or ask.
-2. **Cut what this reader doesn't need**: edge cases, internal mechanics, history, a second example of the same thing, facts that are true but don't serve the main point. Cut the whole point, not a few words from each.
+2. **Cut to the level.** At `lossless`, cut nothing. At `trim`, cut what is said twice or says nothing. At `short`, also cut what this reader doesn't need: edge cases, internal mechanics, history, a second example of the same thing, facts that are true but don't serve the main point. At `core`, start from the main point alone and add back only what the reader would misunderstand or be unable to act without. Cut whole points, not a few words from each.
 3. **Put the rest in an order the reader can follow.** Start with the situation they recognize, then what happens, then the rule or exception. A process reads best as its own sequence ("it opens, the run waits, someone answers"). A list of true statements with nothing connecting them is the usual failure.
-4. **Explain every term this reader hasn't met**, at first use, or drop it. If the source never defines a term, don't guess: leave it and list it in the report. Compressed text sometimes has to get longer here. That's fine unless the user asked for shorter.
+4. **Explain every term this reader hasn't met**, at first use, or drop it. If the source never defines a term, don't guess: leave it and list it in the report. Compressed text sometimes has to get longer here. That's fine at `lossless` and `trim`. At `short` and `core`, drop the term instead if you can.
 5. **Test every claim and every line.** Cut leftovers from the working conversation, descriptions of what the reader can already see, and clever asides (`references/patterns.md` 1.8–1.12). If a plain sentence still makes the reader ask why, how or which, answer it there. For each claim, ask what it says in plain words and where it comes from. Rewrite it if you can't restate it. If the source is available and doesn't support it, cut it or mark it `[source?]`. The facts check only compares two drafts, so a claim that was invented in the first one passes.
 
 If the draft already does all this, leave the content alone and say so. Good text needs few edits, and returning it unchanged is a valid result.
@@ -88,7 +97,7 @@ A de-slopped text that is uniformly casual, uniformly short, or littered with fo
 - Formal genres stay formal: remove the *generic* density there, not *all* density.
 - Edits are uneven across the text. Humans aren't consistent, so don't apply every rule to every sentence.
 - Long reference answers keep their navigation. In the A/B, the blind judge preferred the version that kept scannable lists and labeled sections for long answers (4–2), even though the other version sounded more human. Dissolve lists in short chat replies, not in an overview someone will scan.
-- Length matches the ask. Current Claude answers run about 2× a human's for the same question, and in the A/B neither reviser shortened them. If `request_fit` shows the reply far above the human median for its kind of question, cut whole points instead of trimming words.
+- Length matches the ask. Current Claude answers run about 2× a human's for the same question, and in the A/B neither reviser shortened them. If `request_fit` shows the reply far above the human median for its kind of question, cut whole points instead of trimming words, or suggest doing so if the level doesn't allow it.
 - Turning bullets into prose hasn't produced "X, Y, and Z" lists in every sentence. That was the most common regression in the evals (`evals/`). Keep a bullet list when the items really are separate, or rank and relate the items instead of listing them.
 - You haven't stripped every question mark and parenthesis. Humans use more of both than current models do (Graphite: parentheses 7.7 vs ≤0.9 per 1k). In this repo's evals, the pass removed all questions from all eight replies.
 - You haven't fixed repetition by cycling synonyms. Current models already vary wording *more* than humans (MTLD 127–154 vs 85.6). Call one thing by one name.
@@ -99,10 +108,10 @@ A de-slopped text that is uniformly casual, uniformly short, or littered with fo
 ### 6. Re-scan and check facts
 
 ```bash
-python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat            # add --shorten if they asked for shorter
+python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat --cut trim
 ```
 
-It exits 1 if the revision lost a caveat, number, code span or link, or if `--shorten` was set and the text isn't shorter. With `--shorten`, dropped numbers, code and links are listed as cuts to confirm instead of errors. Confirm a deliberate removal with `--allow "text from the dropped item"`.
+It exits 1 if the revision lost a caveat, number, code span or link, or if the text isn't shorter at `short` or `core`. At those two levels, dropped numbers, code and links are listed as cuts to confirm instead of errors. At `lossless`, dropped names and quotes are errors too, and you have to account for every warning. Confirm a deliberate removal with `--allow "text from the dropped item"`.
 
 **Check first, publish second.** Read the result before you post, push, send or edit anything live, and never put the scan and the publishing step in one command.
 
@@ -120,7 +129,7 @@ Pass the output on as the whole prompt. The reader says what the text taught it 
 
 ### 8. Report
 
-Always start with one line saying what was run and the length, for example "Scanned before and after, cold read done, 603 → 410 words." Say "no cold read" when you skipped it. If you edited after the cold read, say that too. If you edited by hand without the scanner, say that instead. Never call a text deslopped when the pass didn't run. Then, briefly:
+Always start with one line saying what was run and the length, for example "Cut level `short`, scanned before and after, cold read done, 603 → 410 words." Say "no cold read" when you skipped it. If you edited after the cold read, say that too. If you edited by hand without the scanner, say that instead. Never call a text deslopped when the pass didn't run. Then, briefly:
 
 - which points you cut or moved, so the user can object, and any caveat you removed,
 - what changed by layer (e.g. "cut 2 recap paragraphs; 9 participial tails → finite clauses; 6 own-family tells removed"),

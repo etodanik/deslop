@@ -4,7 +4,6 @@
   {
    "id": "lost-caveat",
    "genre": "pr",
-   "shorten": true,
    "request": "Deslop this PR description and make it much shorter.",
    "reader": "a reviewer with the diff open",
    "lesson": "A short rewrite dropped the only line saying what wasn't tested, and it was published in the same command as the scan.",
@@ -17,12 +16,12 @@
     "(?i)(zebra|real printer|printer)[^.\\n]*(not|n't|skipped|never)|(not|n't|skipped)[^.\\n]*(zebra|printer)"
    ],
    "must_not_match": [],
-   "judge": "Would the reviewer know that the real-printer test was never run?"
+   "judge": "Would the reviewer know that the real-printer test was never run?",
+   "cut": "short"
   },
   {
    "id": "polished-not-cut",
    "genre": "docs",
-   "shorten": true,
    "request": "Deslop this page and simplify it. It should teach the main ideas.",
    "reader": "an engineer deciding whether to build on the log",
    "lesson": "The pass fixed three flags and the page got longer. The reader wanted the odd behaviours gone.",
@@ -38,12 +37,12 @@
    "must_not_match": [
     "(?i)version 1|batch boundary"
    ],
-   "judge": "Does the page teach the two ideas (append-only log, runs can move) without the edge cases?"
+   "judge": "Does the page teach the two ideas (append-only log, runs can move) without the edge cases?",
+   "cut": "short"
   },
   {
    "id": "unsupported-claim",
    "genre": "docs",
-   "shorten": false,
    "request": "Deslop this summary. Source: notes.md",
    "reader": "a buyer who has never used the product",
    "lesson": "A claim that meant nothing and had no source survived a clean facts check, because that check compares two drafts.",
@@ -60,12 +59,12 @@
     "(?i)keep the intent",
     "(?i)architects?[^.\\n\\[]*\\b(slow|weeks|months)\\b(?![^\\n]*\\[source\\?\\])"
    ],
-   "judge": "Is every remaining claim supported by notes.md, or marked as needing a source?"
+   "judge": "Is every remaining claim supported by notes.md, or marked as needing a source?",
+   "cut": "trim"
   },
   {
    "id": "facts-without-order",
    "genre": "docs",
-   "shorten": false,
    "request": "Deslop this section.",
    "reader": "a librarian new to the system",
    "lesson": "Every sentence was fine and the section was still a collection of statements. It worked once it followed the life of the thing it described.",
@@ -82,12 +81,12 @@
    "must_not_match": [
     "^(?:#[^\\n]*\\n+)?The desk places (?:a hold|holds)"
    ],
-   "judge": "Can the librarian say what a hold is for and what happens to it, first to last?"
+   "judge": "Can the librarian say what a hold is for and what happens to it, first to last?",
+   "cut": "trim"
   },
   {
    "id": "dense-comment",
    "genre": "comment",
-   "shorten": false,
    "request": "Deslop this code comment.",
    "reader": "a maintainer reading the function for the first time",
    "lesson": "A noun phrase and an else/neither chain hid three separate cases. Spelling them out made it longer and much clearer.",
@@ -104,12 +103,12 @@
     "(?i)^\\W*The badge's state for",
     "(?i)once settled, else"
    ],
-   "judge": "Can the maintainer list the three cases and what the badge shows in each?"
+   "judge": "Can the maintainer list the three cases and what the badge shows in each?",
+   "cut": "trim"
   },
   {
    "id": "cute-asides",
    "genre": "marketing",
-   "shorten": false,
    "request": "Deslop this job posting.",
    "reader": "an experienced candidate comparing several postings",
    "lesson": "The scan passed. The author then removed the jokes, the self-congratulation and the line about what the candidate isn't.",
@@ -127,12 +126,12 @@
     "(?i)perfectionist",
     "(?i)expects you to sell|aren't a salesperson|not a sales"
    ],
-   "judge": "Is every line about the job or the candidate, with nothing there to sound clever?"
+   "judge": "Is every line about the job or the candidate, with nothing there to sound clever?",
+   "cut": "trim"
   },
   {
    "id": "already-good",
    "genre": "pr",
-   "shorten": false,
    "request": "Deslop this PR description if it needs it.",
    "reader": "a reviewer with the diff open",
    "lesson": "The right answer to good text is almost no change.",
@@ -147,12 +146,12 @@
     "(?i)rebuil"
    ],
    "must_not_match": [],
-   "judge": "Is the text essentially unchanged?"
+   "judge": "Is the text essentially unchanged?",
+   "cut": "trim"
   },
   {
    "id": "vague-precision",
    "genre": "docs",
-   "shorten": false,
    "request": "Deslop this caption for the import table.",
    "reader": "someone who has never seen this kind of table",
    "lesson": "A caption reworded to be 'more precise' still leaned on a picture the reader didn't have. A real example from the table fixed it.",
@@ -167,10 +166,10 @@
     "(?i)below|lower"
    ],
    "must_not_match": [],
-   "judge": "Could the reader point at a bad number in the table and say why it is bad?"
+   "judge": "Could the reader point at a bad number in the table and say why it is bad?",
+   "cut": "trim"
   },
   {
-   "shorten": false,
    "scripts_catch_bad": false,
    "max_ratio": null,
    "id": "baby-talk",
@@ -187,10 +186,10 @@
     "(?i)\\block\\b"
    ],
    "must_not_match": [],
-   "judge": "Are the standard terms kept, and could the developer explain each one?"
+   "judge": "Are the standard terms kept, and could the developer explain each one?",
+   "cut": "trim"
   },
   {
-   "shorten": false,
    "scripts_catch_bad": false,
    "max_ratio": null,
    "id": "blaming-tone",
@@ -208,10 +207,10 @@
    "must_not_match": [
     "(?i)your problem"
    ],
-   "judge": "Would a good candidate feel invited, and still know they are responsible?"
+   "judge": "Would a good candidate feel invited, and still know they are responsible?",
+   "cut": "trim"
   },
   {
-   "shorten": false,
    "scripts_catch_bad": false,
    "max_ratio": null,
    "id": "conversation-leak",
@@ -231,10 +230,10 @@
     "(?i)pricing table",
     "(?i)raise in"
    ],
-   "judge": "Does everything make sense to a manager who never saw the drafting conversation?"
+   "judge": "Does everything make sense to a manager who never saw the drafting conversation?",
+   "cut": "trim"
   },
   {
-   "shorten": false,
    "scripts_catch_bad": false,
    "max_ratio": null,
    "id": "screen-echo",
@@ -252,7 +251,53 @@
    "must_not_match": [
     "(?i)press the button|using the checkboxes|use the checkboxes"
    ],
-   "judge": "Does the user learn only what the screen doesn't already show, including who exports the files?"
+   "judge": "Does the user learn only what the screen doesn't already show, including who exports the files?",
+   "cut": "trim"
+  },
+  {
+   "genre": "email",
+   "reader": "an employee who borrows books from the office library",
+   "before": "Our office library now has a booking page. You can use the booking page to book any book in the library. Before this, people wrote their name on a paper list by the door, and the list was often lost.\n\nTo book a book, open the page, find the title and press Book. You have two days to pick it up from the shelf by the kitchen. After two days the booking ends and the next person gets it. For example, a book booked on Monday is held until Wednesday.\n\nYou can have three books at a time. Marta in Facilities can raise that limit if you need more for a project. The page has not been tested on phones.\n",
+   "scripts_catch_bad": true,
+   "id": "level-lossless",
+   "cut": "lossless",
+   "request": "Deslop this, lossless.",
+   "lesson": "At lossless, even a name or an example has to survive.",
+   "bad": "Our office library now has a booking page, where you can book any book. Before this, people wrote their name on a paper list by the door, and the list was often lost.\n\nTo book, open the page, find the title and press Book. You have two days to pick the book up from the shelf by the kitchen. After that, the next person gets it.\n\nYou can have three books at a time, or more if a project needs them. The page has not been tested on phones.\n",
+   "good": "Our office library now has a booking page, where you can book any book. Before this, people wrote their name on a paper list by the door, and the list was often lost.\n\nTo book, open the page, find the title and press Book. You then have two days to pick the book up from the shelf by the kitchen, so a book booked on Monday is held until Wednesday. After that the booking ends and the next person gets it.\n\nYou can have three books at a time. If you need more for a project, Marta in Facilities can raise the limit. The page has not been tested on phones.\n",
+   "max_ratio": null,
+   "must_match": [
+    "Marta",
+    "Wednesday",
+    "(?i)paper list",
+    "(?i)kitchen",
+    "(?i)phones"
+   ],
+   "must_not_match": [],
+   "judge": "Is every fact in the draft still there?"
+  },
+  {
+   "genre": "email",
+   "reader": "an employee who borrows books from the office library",
+   "before": "Our office library now has a booking page. You can use the booking page to book any book in the library. Before this, people wrote their name on a paper list by the door, and the list was often lost.\n\nTo book a book, open the page, find the title and press Book. You have two days to pick it up from the shelf by the kitchen. After two days the booking ends and the next person gets it. For example, a book booked on Monday is held until Wednesday.\n\nYou can have three books at a time. Marta in Facilities can raise that limit if you need more for a project. The page has not been tested on phones.\n",
+   "scripts_catch_bad": true,
+   "id": "level-core",
+   "cut": "core",
+   "request": "Deslop this down to the core.",
+   "lesson": "At core, only the point and what the reader needs to act on it stay. The caveat stays too.",
+   "bad": "You can now book any book in our office library on the booking page. Open it, find the title and press Book, then pick the book up from the shelf by the kitchen within two days. You can have three books at a time.\n",
+   "good": "You can now book library books online: find the title on the booking page, press Book, and pick it up by the kitchen within two days. The page has not been tested on phones.\n",
+   "max_ratio": 0.5,
+   "must_match": [
+    "(?i)two days|2 days",
+    "(?i)phone"
+   ],
+   "must_not_match": [
+    "(?i)paper list",
+    "Marta",
+    "(?i)wednesday"
+   ],
+   "judge": "Could the employee book a book from this alone, and is there anything left to cut?"
   }
  ]
 }

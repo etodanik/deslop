@@ -26,6 +26,31 @@ cp -r deslop ~/.claude/skills/deslop
 
 Then ask Claude to "deslop this", "make this sound less like AI", or "run a slop pass" on a draft.
 
+## How much it cuts
+
+Say how much content may go, for example "deslop this, lossless" or "deslop to the core":
+
+| Level | What goes |
+|---|---|
+| `lossless` | nothing; only the wording changes |
+| `trim` (default) | repetition, padding and lines that tell the reader nothing |
+| `short` | also whole points this reader can do without |
+| `core` | everything but the main point and what it needs to make sense |
+
+Lines like "this was not tested" stay at every level.
+
+For example, this is part of an office email (120 words in full):
+
+> Our office library now has a booking page. You can use the booking page to book any book in the library. Before this, people wrote their name on a paper list by the door, and the list was often lost.
+
+At `trim` (107 words in full), the repetition goes and the facts stay:
+
+> You can now book any book in the office library on its new booking page. Before this, people wrote their name on a paper list by the door, and the list was often lost.
+
+At `core`, this is the whole email (39 words):
+
+> You can now book office library books on the new booking page. Pick them up from the shelf by the kitchen within two days, or they go to the next person. The page has not been tested on phones.
+
 ## Compared with other approaches
 
 Most de-slop skills hand the model a list of things to avoid and ask for a rewrite. Without a check, the rewrite often swaps one tell for another: in this repo's tests, a Claude reviser left every Claude tell in place (6.2 per answer before and after) until a check listed them sentence by sentence. deslop scans each pass before and after, and it makes its tell lists from data you can regenerate as models change. In Graphite's data, 55–72% of a model family's tells turn over between releases.
@@ -51,7 +76,7 @@ The core tools need only Python 3:
 ```bash
 python3 scripts/slop_scan.py draft.md --agent --self claude --genre chat --prompt question.txt
 python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat
-python3 scripts/slop_scan.py revised.md --before draft.md --shorten --genre pr
+python3 scripts/slop_scan.py revised.md --before draft.md --cut short --genre pr
 python3 scripts/check_invariants.py draft.md revised.md
 python3 scripts/slop_scan.py --list
 ```
