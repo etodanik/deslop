@@ -1675,7 +1675,7 @@ def agent_report(d: Doc, results: dict, flags: dict, self_family: str | None, ma
 
 
 def regression_report(before: Doc, after: Doc, names: list[str], genre: str | None, impl: dict,
-                      prompt: str | None, shorten: bool = False, allow: list[str] | None = None) -> tuple[str, dict]:
+                      prompt: str | None, cut: str = "trim", allow: list[str] | None = None) -> tuple[str, dict]:
     """What got worse between two drafts: new flags, durable metrics moving away from the human reference,
     echo fragments and own-family tells added, and dropped facts (check_invariants)."""
     rb = {n: run_metric(n, before, None, impl, prompt) for n in names}
@@ -1686,10 +1686,11 @@ def regression_report(before: Doc, after: Doc, names: list[str], genre: str | No
     fixed = [n for n in names if fb[n] and not fa[n]]
     still = [n for n in names if fa[n] and fb[n]]
     wb, wa = len(before.words), len(after.words)
+    shorten = cut in ("short", "core")
     not_shorter = shorten and wa >= wb
     lines = [f"REGRESSION CHECK  before {wb}w -> after {wa}w ({(wa - wb) / wb:+.0%})"
              + ("  NOT SHORTER, and the user asked for shorter: cut whole points" if not_shorter else
-                "  barely shorter: look for whole points to cut" if shorten and wa > 0.85 * wb else ""),
+                f"  little was cut for --cut {cut}: look for more whole points to drop" if shorten and wa > (0.6 if cut == "core" else 0.85) * wb else ""),
              f"fixed {len(fixed)}: {', '.join(fixed) or '-'}",
              f"still flagged {len(still)}: {', '.join(still) or '-'}",
              f"NEW flags {len(new)}: {', '.join(new) or '-'}"]
@@ -1711,12 +1712,12 @@ def regression_report(before: Doc, after: Doc, names: list[str], genre: str | No
     try:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import check_invariants as ci  # noqa: E402
-        inv = ci.compare(before.raw, after.raw, allow=allow, shorten=shorten)
+        inv = ci.compare(before.raw, after.raw, allow=allow, cut=cut)
         lines.append(ci.render(inv, brief=True))
     except ImportError:
         pass
     return "\n".join(lines), {"new": new, "fixed": fixed, "still": still, "invariants": inv,
-                              "words": {"before": wb, "after": wa}, "not_shorter": not_shorter}
+                              "words": {"before": wb, "after": wa}, "not_shorter": not_shorter, "cut": cut}
 
 
 def main(argv=None):
@@ -1740,8 +1741,10 @@ def main(argv=None):
     ap.add_argument("--self", dest="self_family", choices=sorted(FAMILIES),
                     help="also list your own model family's tells in the text, with sentence anchors")
     ap.add_argument("--before", help="earlier draft: report regressions (new flags, dropped facts) from it to FILE")
-    ap.add_argument("--shorten", action="store_true",
-                    help="with --before: the user asked for shorter or simpler text; fail if the revision is not shorter")
+    ap.add_argument("--cut", choices=("lossless", "trim", "short", "core"),
+                    help="with --before: how much content was allowed to go (default trim). lossless: dropped names and quotes "
+                         "are errors too. short, core: fail if the revision is not shorter, and list dropped facts as cuts")
+    ap.add_argument("--shorten", dest="cut", action="store_const", const="short", help="same as --cut short")
     ap.add_argument("--allow", action="append", metavar="TEXT",
                     help="with --before: a dropped fact or caveat containing TEXT was removed on purpose (repeatable)")
     a = ap.parse_args(argv)
@@ -1757,8 +1760,8 @@ def main(argv=None):
         return 0
     if not a.file:
         ap.error("file required (or --list)")
-    if (a.shorten or a.allow) and not a.before:
-        ap.error("--shorten and --allow need --before")
+    if (a.cut or a.allow) and not a.before:
+        ap.error("--cut and --allow need --before")
 
     names = a.metric or list(METRICS)
     unknown = [n for n in names if n not in METRICS]
@@ -1790,7 +1793,7 @@ def main(argv=None):
         prompt = pp.read_text(encoding="utf-8") if pp.is_file() else a.prompt
     if a.before:
         before = load(a.before)
-        text, data = regression_report(before, d, names, a.genre, impl, prompt, a.shorten, a.allow)
+        text, data = regression_report(before, d, names, a.genre, impl, prompt, a.cut or "trim", a.allow)
         if a.self_family:
             tb = {t["term"] for t in own_family_tells(before, a.self_family, top=200)}
             added = [t for t in own_family_tells(d, a.self_family, top=200) if t["term"] not in tb]

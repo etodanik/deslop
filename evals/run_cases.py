@@ -64,7 +64,7 @@ def scan_exit(c: dict, text: str) -> int:
         b.write_text(c["before"], encoding="utf-8")
         a.write_text(text, encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()):
-            return ss.main([str(a), "--before", str(b), "--genre", c["genre"]] + (["--shorten"] if c.get("shorten") else [])
+            return ss.main([str(a), "--before", str(b), "--genre", c["genre"]] + ["--cut", c.get("cut", "trim")]
                            + [x for t in c.get("allow", []) for x in ("--allow", t)])
 
 
