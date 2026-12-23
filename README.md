@@ -39,15 +39,23 @@ Say how much content may go, for example "deslop this, lossless" or "deslop to t
 
 Lines like "this was not tested" stay at every level.
 
-For example, this is part of an office email (120 words in full):
+For example, here is an office email (120 words):
 
 > Our office library now has a booking page. You can use the booking page to book any book in the library. Before this, people wrote their name on a paper list by the door, and the list was often lost.
+>
+> To book a book, open the page, find the title and press Book. You have two days to pick it up from the shelf by the kitchen. After two days the booking ends and the next person gets it. For example, a book booked on Monday is held until Wednesday.
+>
+> You can have three books at a time. Marta in Facilities can raise that limit if you need more for a project. The page has not been tested on phones.
 
-At `trim` (107 words in full), the repetition goes and the facts stay:
+At `trim` (107 words), the repetition goes and every fact stays:
 
 > You can now book any book in the office library on its new booking page. Before this, people wrote their name on a paper list by the door, and the list was often lost.
+>
+> To book, open the page, find the title and press Book. You have two days to pick the book up from the shelf by the kitchen before it goes to the next person, so a book booked on Monday is held until Wednesday.
+>
+> You can have three books at a time. If you need more for a project, Marta in Facilities can raise that limit. The page has not been tested on phones.
 
-At `core`, this is the whole email (39 words):
+At `core` (39 words), only what people need to borrow a book is left:
 
 > You can now book office library books on the new booking page. Pick them up from the shelf by the kitchen within two days, or they go to the next person. The page has not been tested on phones.
 
