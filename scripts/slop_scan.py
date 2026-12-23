@@ -1437,6 +1437,19 @@ GENRE_OVERRIDES: dict[str, dict[str, dict]] = {
              "punctuation": {"warn_above": 1.0}, "nominalizations": {"warn_above": 25.0}},
     "code": {"word_length": {"warn_above": None}, "inanimate_agents": {"warn_above": 2}, "repeated_ngrams": {"warn_above": 8.0}, "denominal_verbs": {"warn_above": 1.0},
              "noun_stacks": {"warn_above": 10.0}, "specificity": {"warn_below": None}, "symbol_prose": {"warn_above": 2.0}},
+    # pr, ui and comment are set by hand: there is no human corpus for them in sources/, so treat their flags as hints.
+    "pr": {"word_length": {"warn_above": None}, "inanimate_agents": {"warn_above": 2}, "repeated_ngrams": {"warn_above": 8.0},
+           "denominal_verbs": {"warn_above": 1.0}, "noun_stacks": {"warn_above": 10.0}, "specificity": {"warn_below": None},
+           "symbol_prose": {"warn_above": 2.0}, "formatting": {"warn_above": 10.0}, "sentence_length": {"warn_below": None},
+           "sentence_shape": {"warn_below": None}, "paragraph_rhythm": {"warn_below": None}, "wh_headings": {"warn_above": 1}},
+    "ui": {**{n: {"warn_above": None, "warn_below": None} for n in
+              ("sentence_length", "sentence_shape", "paragraph_rhythm", "sentence_openers", "repeated_ngrams", "specificity",
+               "noun_stacks", "dependency_proxy", "bookend_echo", "formatting", "wh_headings")},
+           "word_length": {"warn_above": 5.0}, "flagged_vocab": {"warn_above": 1.0}},
+    "comment": {**{n: {"warn_above": None, "warn_below": None} for n in
+                   ("sentence_length", "sentence_shape", "paragraph_rhythm", "sentence_openers", "specificity", "word_length",
+                    "bookend_echo", "formatting", "wh_headings")},
+                "repeated_ngrams": {"warn_above": 8.0}, "inanimate_agents": {"warn_above": 2}, "noun_stacks": {"warn_above": 10.0}},
     "fiction": {"participial_clauses": {"warn_above": 20.0}, "sentence_length": {"warn_below": 0.50},
                 "nominalizations": {"warn_above": 15.0}, "specificity": {"warn_below": None}},
     "docs": {"pronouns": {"warn_below": 10.0}, "formatting": {"warn_above": 10.0},
@@ -1548,7 +1561,7 @@ PATTERN_REF = {
     "count_fragments": "4.8", "wh_headings": "2.4b", "sentence_length": "5.1", "sentence_shape": "5.1b", "echo_fragments": "5.1c",
     "repeated_ngrams": "5.2", "flagged_vocab": "6.1", "model_fingerprint": "6.1", "lexical_diversity": "6.2",
     "word_length": "6.2b", "intensifiers": "6.2c", "mannered_frames": "6.2d", "pronouns": "6.3",
-    "contractions": "6.3", "human_markers": "7.1b", "punctuation": "7.1", "request_fit": "SKILL.md step 3.1",
+    "contractions": "6.3", "human_markers": "7.1b", "punctuation": "7.1", "request_fit": "SKILL.md step 3",
 }
 FAMILIES = {"claude": ["claude-opus-5", "claude-opus-4-6", "claude-opus-4-20250514"],
             "gpt": ["gpt-6-astra", "gpt-5-6-sol", "gpt5", "gpt41"],
@@ -1662,7 +1675,7 @@ def agent_report(d: Doc, results: dict, flags: dict, self_family: str | None, ma
 
 
 def regression_report(before: Doc, after: Doc, names: list[str], genre: str | None, impl: dict,
-                      prompt: str | None) -> tuple[str, dict]:
+                      prompt: str | None, shorten: bool = False, allow: list[str] | None = None) -> tuple[str, dict]:
     """What got worse between two drafts: new flags, durable metrics moving away from the human reference,
     echo fragments and own-family tells added, and dropped facts (check_invariants)."""
     rb = {n: run_metric(n, before, None, impl, prompt) for n in names}
@@ -1672,7 +1685,11 @@ def regression_report(before: Doc, after: Doc, names: list[str], genre: str | No
     new = [n for n in names if fa[n] and not fb[n]]
     fixed = [n for n in names if fb[n] and not fa[n]]
     still = [n for n in names if fa[n] and fb[n]]
-    lines = [f"REGRESSION CHECK  before {len(before.words)}w -> after {len(after.words)}w",
+    wb, wa = len(before.words), len(after.words)
+    not_shorter = shorten and wa >= wb
+    lines = [f"REGRESSION CHECK  before {wb}w -> after {wa}w ({(wa - wb) / wb:+.0%})"
+             + ("  NOT SHORTER, and the user asked for shorter: cut whole points" if not_shorter else
+                "  barely shorter: look for whole points to cut" if shorten and wa > 0.85 * wb else ""),
              f"fixed {len(fixed)}: {', '.join(fixed) or '-'}",
              f"still flagged {len(still)}: {', '.join(still) or '-'}",
              f"NEW flags {len(new)}: {', '.join(new) or '-'}"]
@@ -1694,11 +1711,12 @@ def regression_report(before: Doc, after: Doc, names: list[str], genre: str | No
     try:
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
         import check_invariants as ci  # noqa: E402
-        inv = ci.compare(before.raw, after.raw)
+        inv = ci.compare(before.raw, after.raw, allow=allow, shorten=shorten)
         lines.append(ci.render(inv, brief=True))
     except ImportError:
         pass
-    return "\n".join(lines), {"new": new, "fixed": fixed, "still": still, "invariants": inv}
+    return "\n".join(lines), {"new": new, "fixed": fixed, "still": still, "invariants": inv,
+                              "words": {"before": wb, "after": wa}, "not_shorter": not_shorter}
 
 
 def main(argv=None):
@@ -1722,6 +1740,10 @@ def main(argv=None):
     ap.add_argument("--self", dest="self_family", choices=sorted(FAMILIES),
                     help="also list your own model family's tells in the text, with sentence anchors")
     ap.add_argument("--before", help="earlier draft: report regressions (new flags, dropped facts) from it to FILE")
+    ap.add_argument("--shorten", action="store_true",
+                    help="with --before: the user asked for shorter or simpler text; fail if the revision is not shorter")
+    ap.add_argument("--allow", action="append", metavar="TEXT",
+                    help="with --before: a dropped fact or caveat containing TEXT was removed on purpose (repeatable)")
     a = ap.parse_args(argv)
 
     if a.list:
@@ -1735,6 +1757,8 @@ def main(argv=None):
         return 0
     if not a.file:
         ap.error("file required (or --list)")
+    if (a.shorten or a.allow) and not a.before:
+        ap.error("--shorten and --allow need --before")
 
     names = a.metric or list(METRICS)
     unknown = [n for n in names if n not in METRICS]
@@ -1751,23 +1775,31 @@ def main(argv=None):
         if nlp:
             impl = spacy_overrides(nlp)
 
-    d = Doc(read(a.file))
-    bd = Doc(read(a.baseline)) if a.baseline else None
+    def load(path: str) -> Doc:
+        doc = Doc(read(path))
+        if not doc.words:
+            print(f"slop_scan: {path} has no words to scan. This is not a clean result: check the path.", file=sys.stderr)
+            sys.exit(2)
+        return doc
+
+    d = load(a.file)
+    bd = load(a.baseline) if a.baseline else None
     prompt = None
     if a.prompt:
         pp = pathlib.Path(a.prompt)
         prompt = pp.read_text(encoding="utf-8") if pp.is_file() else a.prompt
     if a.before:
-        text, data = regression_report(Doc(read(a.before)), d, names, a.genre, impl, prompt)
+        before = load(a.before)
+        text, data = regression_report(before, d, names, a.genre, impl, prompt, a.shorten, a.allow)
         if a.self_family:
-            tb = {t["term"] for t in own_family_tells(Doc(read(a.before)), a.self_family, top=200)}
+            tb = {t["term"] for t in own_family_tells(before, a.self_family, top=200)}
             added = [t for t in own_family_tells(d, a.self_family, top=200) if t["term"] not in tb]
             text += f"\nSELF ({a.self_family}) tells ADDED by the revision: {len(added)}"
             text += "".join(f"\n  '{t['term']}' {t['ratio'] or 'inf'}x in " + ", ".join(f"s{i}" for i in t["sentences"])
                             for t in added[:12])
             data["self_added"] = [t["term"] for t in added]
         print(json.dumps(data, indent=2, default=str) if a.json else text)
-        return 0
+        return 1 if data["not_shorter"] or data["invariants"].get("errors") else 0
     results = {n: run_metric(n, d, bd, impl, prompt) for n in names}
     if a.agent:
         flags = {n: flag(n, results[n], a.genre) for n in names}

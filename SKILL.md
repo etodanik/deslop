@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: Run a revision pass that takes the fingerprints of LLM-generated prose ("slop") from a draft, using findings from corpus linguistics and psycholinguistics on how AI text differs from human text. Use when the user asks to de-slopify, de-AI, humanize, "make this sound less like ChatGPT", tighten a draft that reads as machine-written, or run a slop pass on text (their own draft, or something you just wrote). Not for detecting authorship or judging whether someone used AI.
+description: Run a revision pass that takes the fingerprints of LLM-generated prose ("slop") from a draft, using findings from corpus linguistics and psycholinguistics on how AI text differs from human text. Use when the user asks to de-slopify, de-AI, humanize, "make this sound less like ChatGPT", tighten or shorten a draft that reads as machine-written, or run a slop pass on text (their own draft, something you just wrote, a PR description, a code comment, interface copy). Not for detecting authorship or judging whether someone used AI.
 ---
 
 # De-slop pass
@@ -8,6 +8,8 @@ description: Run a revision pass that takes the fingerprints of LLM-generated pr
 Instruction-tuned LLMs write in one register no matter what they are asked for: noun-heavy, dense, impersonal, evenly paced, positive and neutral, with a small set of favored words and sentence shapes. Humans vary their writing with genre, audience and mood. Readers pick up on that missing variation. Banned words are a small part of it.
 
 This pass brings the text closer to what a skilled human would write **in this genre for this reader**. It does not swap synonyms. A synonym swap just gives you a new kind of slop.
+
+Decide what the text should say before you polish how it says it. In five weeks of real use, the passes that failed had mostly good sentences: the page was still too long, out of order, or built on terms its reader had never met. The scanner can't see any of that.
 
 Evidence for every rule below is in `references/research.md`. The full pattern catalog with rewrite moves is in `references/patterns.md`. Per-genre targets are in `references/register.md`. Every tool and flag, with the evidence for each, is in `references/tools.md`.
 
@@ -17,12 +19,17 @@ Evidence for every rule below is in `references/research.md`. The full pattern c
 
 Settle these first. Ask only if you can't infer them.
 
-- **Genre and medium**: Slack message, README, essay, fiction, academic abstract, cover letter, docs. Read the matching section of `references/register.md`. Register drives everything else. Some "slop" features are correct in some genres: nominalizations belong in an abstract, and "palpable" can be fine in a novel.
+- **Genre and medium**: Slack message, README, essay, fiction, academic abstract, cover letter, docs, PR description, interface copy, code comment. Read the matching section of `references/register.md`. Register drives everything else. Some "slop" features are correct in some genres: nominalizations belong in an abstract, and "palpable" can be fine in a novel.
 - **Voice anchor**: if the user has supplied their own writing, or the surrounding document has human-written parts, run the scanner on that and treat its profile as the target. Text written to match a real human sample ends up much closer to human style than text generated from a topic alone.
-- **Intensity**: `light` (lexicon, clichés, formatting), `standard` (default: adds sentence grammar and rhythm), `deep` (also restructures paragraphs and cuts padding content). Default to `standard`.
+- **Reader**: who opens this, what they already know, and what they need to do or understand afterwards. Write it down in one sentence, because the content step and the cold read both use it.
+- **Intensity**: `light` (lexicon, clichés, formatting), `standard` (default: the content step, then sentence grammar and rhythm), `deep` (may also rebuild the whole text in a new order). Default to `standard`.
+- **Shorter?** If the request also says shorten, simplify, minimal, tighten or concise, the text has to end up shorter. Cut whole points as described in step 3, and pass `--shorten` when you re-scan. Aim to lose at least a quarter. "Much" or "dramatically" means about half or more.
+- **Whose text it is**: in a draft you or another model wrote, cut and reorder freely. In the user's own writing, keep their wording and their points, and suggest content cuts instead of making them, unless they asked for shorter.
 - **Invariants**: facts, numbers, names, claims, code, quotes and links stay unchanged. Never invent anecdotes, opinions, data or first-person experience to make text "sound human". If a passage needs a concrete example the source lacks, mark it `[example needed]`. Don't fabricate one.
 
 ### 2. Scan
+
+Save the original to a file first. Every later check compares against it.
 
 ```bash
 python3 scripts/slop_scan.py draft.md --agent --self claude --genre chat --prompt question.txt
@@ -30,15 +37,33 @@ python3 scripts/slop_scan.py draft.md --agent --self claude --genre chat --promp
 
 `--agent` prints only the flagged metrics, durable checks first. It quotes the offending sentences by number and names the `references/patterns.md` section with the fix. `--self` names your own model family (`claude`, `gpt` or `gemini`) and lists the tells of that family found in the text. In an A/B test, revisers with `--self` cut their own family's tells from 6.2 to 1.5 per answer, and a blind judge rated the revisions more human-sounding (3–1). Without it the tells stayed (6.2 → 6.2). `--prompt` adds `request_fit`: whether the reply restates or recaps the question, and its length against human answers to similar questions. Omit `--prompt` when there's no request.
 
+`--genre` takes `chat`, `code` (agent output, status updates), `pr`, `comment`, `ui`, `docs`, `email`, `essay`, `academic`, `fiction` or `marketing`. If the scanner exits with "no words to scan", the path is wrong. It isn't a clean result.
+
+Under about 100 words the metrics are noisy. `sentence_length`, `sentence_openers`, `specificity`, `pronouns`, `noun_stacks` and a single own-family tell fire on almost anything that short, so go by your own reading. Don't swap out ordinary words ("when a", "while") only because they are listed.
+
 Then **read the text yourself** for what the scanner can't see: empty claims, summary paragraphs, fake balance, unearned profundity. For advice or emotional replies, check sycophancy with `scripts/judge_prompt.py --rubric validation` (and `indirectness`) in a fresh subagent. Both rubrics agree with ELEPHANT's labels at κ ≥ 0.80.
 
 Optional, with `deslop/.venv`: `.venv/bin/python scripts/deep_scan.py draft.md` gives Biber Dimension 1 (a durable register score), semantic redundancy (restatement, in chat and advice) and the least surprising sentences (cut candidates). Every flag, metric, reference value and the evidence for each tool is in `references/tools.md`. Treat the numbers as prompts to look closer, not as a grade.
 
-### 3. Revise, outermost layer first
+### 3. Settle the content
+
+Skip this at `light`. Otherwise go through the draft with your one-sentence reader in mind, before changing any wording:
+
+1. **Say the main point in one sentence.** If you can't, the draft has no center yet. Find it in the source, or ask.
+2. **Cut what this reader doesn't need**: edge cases, internal mechanics, history, a second example of the same thing, facts that are true but don't serve the main point. Cut the whole point, not a few words from each.
+3. **Put the rest in an order the reader can follow.** Start with the situation they recognize, then what happens, then the rule or exception. A process reads best as its own sequence ("it opens, the run waits, someone answers"). A list of true statements with nothing connecting them is the usual failure.
+4. **Explain every term this reader hasn't met**, at first use, or drop it. If the source never defines a term, don't guess: leave it and list it in the report. Compressed text sometimes has to get longer here. That's fine unless the user asked for shorter.
+5. **Test every claim and every line.** Cut leftovers from the working conversation, descriptions of what the reader can already see, and clever asides (`references/patterns.md` 1.8–1.12). If a plain sentence still makes the reader ask why, how or which, answer it there. For each claim, ask what it says in plain words and where it comes from. Rewrite it if you can't restate it. If the source is available and doesn't support it, cut it or mark it `[source?]`. The facts check only compares two drafts, so a claim that was invented in the first one passes.
+
+If the draft already does all this, leave the content alone and say so. Good text needs few edits, and returning it unchanged is a valid result.
+
+**Never cut silently**: anything saying that something was not run, not tested, skipped, unverified, or known to be broken. Shorten the sentence but keep the fact. If it really has to go, tell the user.
+
+### 4. Revise, outermost layer first
 
 Work top-down. Fixing the paragraph structure often clears up the sentence-level problems too.
 
-1. **Content** (deep only). Cut preambles ("Great question", "In today's fast-paced world"), recap paragraphs ("In summary..."), throat-clearing, restated questions, and closing offers ("Let me know if..."). Replace abstract claims with the specific fact, number, name or example the text already contains, or flag one as missing. Cut "balanced" caveats the reader doesn't need.
+1. **Padding**. Cut preambles ("Great question", "In today's fast-paced world"), recap paragraphs ("In summary..."), throat-clearing, restated questions, and closing offers ("Let me know if..."). Replace abstract claims with the specific fact, number, name or example the text already contains, or flag one as missing. Cut generic "balanced" caveats, but never the status caveats in step 3.
 2. **Structure**. Break up uniform paragraphs. Don't make every list three items long. Don't bullet what should be prose, and don't bold every other phrase. Use headings only where the genre uses them. Don't end every section with a takeaway line.
 3. **Sentence grammar.** This is the strongest evidence-backed layer:
    - Turn **present participial tails** (", highlighting...", ", ensuring...", ", leaving...") into finite clauses or separate sentences, or delete them. They run at 2–5× the human rate.
@@ -53,10 +78,10 @@ Work top-down. Fixing the paragraph structure often clears up the sentence-level
    - bare-deictic verdicts: "Check your script for this." "That matters."
 
    These imitate variation without adding information, and in this repo's evals the pass itself wrote every one of them. Fold the content into the neighboring sentence instead ("…which isn't true of most POST endpoints"). `metric: echo_fragments`
-5. **Lexicon**. Prefer the short word ("use" for "utilize"). Current models average 5.2–5.6 letters per word against 4.9 for humans. Call each thing by one name throughout. Cut intensifiers such as "incredibly" and "absolutely". Replace flagged words (see the list in `references/patterns.md`) with the **plainest accurate word**, or delete them. Write "look at" for "delve into", "use" for "leverage" and "shows" for "a testament to". Restore the involved-register words LLMs under-use where they fit: *I/we/you*, sensory and mental verbs (*see, hear, think, feel, guess*), modals of possibility (*might, could, would*), stance markers (*probably, I think, frankly*), contractions in informal genres.
+5. **Lexicon**. Prefer the short word ("use" for "utilize"), but keep the field's standard term and explain it if needed ("idempotent", not "can be sent again"). Simplifying isn't dumbing down. Current models average 5.2–5.6 letters per word against 4.9 for humans. Call each thing by one name throughout. Cut intensifiers such as "incredibly" and "absolutely". Replace flagged words (see the list in `references/patterns.md`) with the **plainest accurate word**, or delete them. Write "look at" for "delve into", "use" for "leverage" and "shows" for "a testament to". Restore the involved-register words LLMs under-use where they fit: *I/we/you*, sensory and mental verbs (*see, hear, think, feel, guess*), modals of possibility (*might, could, would*), stance markers (*probably, I think, frankly*), contractions in informal genres.
 6. **Punctuation and formatting**. Fix uniform comma-and-period punctuation. Use the parenthesis, semicolon, colon or question mark where it fits naturally. Keep em dashes rare (one per several paragraphs at most). Pick straight or curly quotes and use only that style. Don't put emoji in headings.
 
-### 4. Guard against overcorrection
+### 5. Guard against overcorrection
 
 A de-slopped text that is uniformly casual, uniformly short, or littered with forced "I" and contractions is just slop in another register. Check that:
 
@@ -71,16 +96,33 @@ A de-slopped text that is uniformly casual, uniformly short, or littered with fo
 - You haven't added new pet words, like "honestly", "here's the thing" or "look,", which are already second-generation slop.
 - Meaning is preserved. `--before` runs the facts check; read its warnings too, since a dropped negation can flip a claim.
 
-### 5. Re-scan, check facts, report
+### 6. Re-scan and check facts
 
 ```bash
-python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat
+python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat            # add --shorten if they asked for shorter
 ```
 
-This lists what you fixed, what's still flagged, what's **newly** flagged, which tells of your family the revision *added*, and a facts check: dropped numbers, code and links are errors, and dropped names, negations and hedges are warnings (`scripts/check_invariants.py draft.md revised.md` runs the facts check alone). Fix the new problems and run it again, at most twice. Watch for substitution: when the A/B revisers removed their own tells, participial tails rose (3.6 → 5.4 per 100 sentences), so check `--durable` after fixing `--self` hits. Stop fixing your own tells once the model fingerprint is in the human range (Opus 5 likeness about 0.3 or lower; `-m model_fingerprint`). Don't run a separate tells-only pass after that point: on 8 held-out answers one already took likeness below human (−0.24), and a second pass cut the remaining tells (1.5 → 0.1) but lost precision ("votes of importance" → "votes", "one of the most common" → "a common"). A blind judge preferred the single-pass version 5–0.
+It exits 1 if the revision lost a caveat, number, code span or link, or if `--shorten` was set and the text isn't shorter. With `--shorten`, dropped numbers, code and links are listed as cuts to confirm instead of errors. Confirm a deliberate removal with `--allow "text from the dropped item"`.
 
-Report briefly:
+**Check first, publish second.** Read the result before you post, push, send or edit anything live, and never put the scan and the publishing step in one command.
 
+The re-scan lists what you fixed, what's still flagged, what's **newly** flagged, which tells of your family the revision *added*, and a facts check: dropped caveats, numbers, code and links are errors, and dropped names, negations and hedges are warnings (`scripts/check_invariants.py draft.md revised.md` runs the facts check alone). Fix the new problems and run it again, at most twice. Watch for substitution: when the A/B revisers removed their own tells, participial tails rose (3.6 → 5.4 per 100 sentences), so check `--durable` after fixing `--self` hits. Stop fixing your own tells once the model fingerprint is in the human range (Opus 5 likeness about 0.3 or lower; `-m model_fingerprint`). Don't run a separate tells-only pass after that point: on 8 held-out answers one already took likeness below human (−0.24), and a second pass cut the remaining tells (1.5 → 0.1) but lost precision ("votes of importance" → "votes", "one of the most common" → "a common"). A blind judge preferred the single-pass version 5–0.
+
+### 7. Cold read
+
+You know what the text means, so you can't tell whether it says it. If the revision explains something to a reader who is new to it (docs, specs, articles, long PRs, a dense comment or caption), hand it to a fresh subagent that has seen neither the draft nor the source:
+
+```bash
+python3 scripts/judge_prompt.py --rubric cold-read --response revised.md --reader "an engineer new to this project"
+```
+
+Pass the output on as the whole prompt. The reader says what the text taught it and quotes what it couldn't follow. Compare its summary with your main point from step 3, fix what matters for that point, and re-scan. Weigh TAUGHT and ORDER most. A cold reader lists undefined terms even in good text, so explain the ones your real reader wouldn't know and leave the rest, or the text will swell. Captions, comments and interface copy have the least room: fix what misleads, then stop. Skip this for chat replies, routine PRs, and text you barely changed. One round is normally enough. If the reader still misses the main point, go back to step 3, because better sentences won't fix it. If you can't start a subagent, reread the text sentence by sentence against the same questions, and tell the user nobody read it cold.
+
+### 8. Report
+
+Always start with one line saying what was run and the length, for example "Scanned before and after, cold read done, 603 → 410 words." Say "no cold read" when you skipped it. If you edited after the cold read, say that too. If you edited by hand without the scanner, say that instead. Never call a text deslopped when the pass didn't run. Then, briefly:
+
+- which points you cut or moved, so the user can object, and any caveat you removed,
 - what changed by layer (e.g. "cut 2 recap paragraphs; 9 participial tails → finite clauses; 6 own-family tells removed"),
 - anything flagged but left alone on purpose (genre-appropriate),
 - any `[example needed]` markers the author should fill in, and any fact the check flagged that you removed on purpose.
@@ -89,7 +131,7 @@ Return the revised text in full unless the user asked for a diff or suggestions 
 
 ## When you are the author
 
-If you are drafting something the user will ship under their name, apply step 3 while drafting: write the specific claim first, use verbs over nouns, vary length, and don't recap. It's cheaper than cleaning up afterward.
+If you are drafting something the user will ship under their name, apply steps 3 and 4 while drafting: write the specific claim first, use verbs over nouns, vary length, and don't recap. It's cheaper than cleaning up afterward.
 
 ## Principles
 

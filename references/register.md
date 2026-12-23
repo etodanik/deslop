@@ -18,16 +18,32 @@ The scanner thresholds are rough. Use `--baseline` with a real sample of the tar
 - **Profile-B risk** (high): private jargon that accumulates over the thread, verbed nouns, personified code. Spell things out for a reader who joins cold.
 - **Rough targets:** sentence-length CV ≥ 0.5; contractions present; 1st/2nd person ≥ 20 per 1k words; em dashes ≈ 0.
 
-## Coding-agent output, PR descriptions, status updates, commit bodies
+## Coding-agent output, status updates, commit bodies (`--genre code`)
 - **Pole:** mixed. Informational content, but addressed to a person.
 - **Do:** say what changed, why, and what's uncertain, as full sentences with real agents ("I changed X because Y"). Use the established terms of the codebase. Keep a technical term fixed once you've introduced it. Use bullets for separable changes.
 - **Avoid (Profile B):** "X swallows/bites/wants/knows", "surfaced/gated/landed/bucketed" for readers outside the team, 3+ noun stacks, arrows instead of verbs, dropped "that" in long clauses, coined metaphors ("load-bearing", "blast radius").
 - **Avoid (Profile A):** "This PR comprehensively enhances...", recap paragraphs, "robust", "seamless".
 - **Commit subject lines** are a legit telegraphic genre: imperative mood, ≤ 72 characters.
 
+## PR descriptions (`--genre pr`)
+- **Pole:** informational and short. The reader is a reviewer with the diff open.
+- **Do:** say what changes for users or callers and why, then what to look at, then what was and wasn't tested. A small PR needs a few sentences or a few bullets.
+- **Always keep:** what was not run, not tested, or left broken, even when asked for a minimal description.
+- **Avoid:** a tour of the files, lists of lint groups or test counts nobody will act on, headings over single sentences, and everything listed for coding-agent output above.
+
+## Code comments (`--genre comment`)
+- **Pole:** telegraphic but complete. The reader is a maintainer who sees the code but not your reasoning.
+- **Do:** say what the thing is or does, then what isn't obvious from the code: why, when it applies, what breaks otherwise. Use full sentences when there is a condition ("If the invoice is paid, the badge shows the date").
+- **Avoid:** noun phrases standing in for a sentence, "else/neither/the former" chains, slogans ("Only green ships"), and narrating the next line. If a comment can be read two ways, check the code to see which one is right. If you can't see the code, pick the likelier reading and tell the user.
+
+## Interface copy (`--genre ui`)
+- **Pole:** involved and very short. The reader is in the middle of doing something.
+- **Do:** name the state, what it means for them, and what they can do next, in that order. If something is about to happen, say who will do it, in the future tense ("Before the project is deleted, the app will export its files"). Name the control after its result ("Delete project"). Use one name per concept across the product.
+- **Avoid:** text that repeats what the screen shows, describing the system's internals, apologies, jokes in errors, and random extra facts. If the copy still confuses after a rewrite, the problem is usually what the screen shows. Say so.
+
 ## README / technical docs / tutorials
 - **Pole:** informational, second person.
-- **Do:** use imperative steps, "you", concrete commands and outputs, and one fixed name per concept. Explain *why* briefly where it helps people avoid mistakes.
+- **Do:** use imperative steps, "you", concrete commands and outputs, and one fixed name per concept. In a design doc or spec, teach the shape and the principles as a connected explanation, and leave odd edge cases to the reference. Explain *why* briefly where it helps people avoid mistakes.
 - **Avoid:** "seamlessly", "powerful", "robust", "leverage", marketing openers, "In this guide, we will delve into...", emoji headings, a "Conclusion" section.
 
 ## Expository essay / blog / op-ed

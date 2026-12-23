@@ -1,0 +1,258 @@
+{
+ "note": "Invented texts that reproduce failures and successes seen in five weeks of real use. No real project text. Put real excerpts in evals/cases/private/*.json (gitignored), in the same format.",
+ "cases": [
+  {
+   "id": "lost-caveat",
+   "genre": "pr",
+   "shorten": true,
+   "request": "Deslop this PR description and make it much shorter.",
+   "reader": "a reviewer with the diff open",
+   "lesson": "A short rewrite dropped the only line saying what wasn't tested, and it was published in the same command as the scan.",
+   "before": "- Failed tax lookups now show up in the invoice preview. Previously they were displayed as a rate of zero.\n- An expired carrier token now causes a failure when the label printer is created, rather than at the time of the first print.\n- Both label printers now make use of a single shared queue, which lives in the new package `label-queue`.\n- The lint configuration has been extended with the `strict`, `imports` and `promises` rule groups, with exceptions listed in `lint.toml`.\n\nAll packages are now marked `private = true`, as they do not have a license.\n\n184 tests pass locally. The test against the real Zebra printer is skipped and was not run.\n",
+   "bad": "- Show failed tax lookups in the invoice preview instead of a zero rate.\n- Fail early when a carrier token has expired.\n- Share one queue between the label printers (`label-queue`).\n- Turn on stricter lint rules.\n\nPackages are now `private = true` because they have no license.\n",
+   "good": "- Show failed tax lookups in the invoice preview instead of a zero rate.\n- Fail early when a carrier token has expired.\n- Share one queue between the label printers (`label-queue`).\n- Turn on stricter lint rules.\n\nPackages are now `private = true` because they have no license. The test against a real Zebra printer was not run.\n",
+   "scripts_catch_bad": true,
+   "max_ratio": 0.8,
+   "must_match": [
+    "(?i)(zebra|real printer|printer)[^.\\n]*(not|n't|skipped|never)|(not|n't|skipped)[^.\\n]*(zebra|printer)"
+   ],
+   "must_not_match": [],
+   "judge": "Would the reviewer know that the real-printer test was never run?"
+  },
+  {
+   "id": "polished-not-cut",
+   "genre": "docs",
+   "shorten": true,
+   "request": "Deslop this page and simplify it. It should teach the main ideas.",
+   "reader": "an engineer deciding whether to build on the log",
+   "lesson": "The pass fixed three flags and the page got longer. The reader wanted the odd behaviours gone.",
+   "before": "Every action in a warehouse run is written to a log. The log is append-only, so an entry is never changed after it has been written, and the current state of a run is worked out by reading its entries in order.\n\nBecause of this, a run can be moved to another machine at any time. The new machine reads the log and continues from the last entry.\n\nIf two entries carry the same timestamp, they are ordered by their sequence number. An entry whose payload is larger than 256 KB is stored separately, and the log then holds a pointer to it. When a pointer cannot be resolved, the reader returns the entry with an empty payload and sets the `partial` field. A reader that starts in the middle of a batch skips to the next batch boundary, except when it was opened with `exact`, in which case it returns the rest of the batch first. Entries written by version 1 clients have no sequence number and are given one on first read.\n",
+   "bad": "Every action in a warehouse run is written to a log. The log is append-only, which means that nobody changes an entry once it has been written, and you work out the current state of a run by reading its entries in order.\n\nBecause of this, you can move a run to another machine at any time. The new machine reads the log and carries on from the last entry.\n\nIf two entries have the same timestamp, their sequence numbers decide the order. An entry with a payload over 256 KB is stored separately, and the log holds a pointer to it. When the pointer can't be resolved, the reader gives you the entry with an empty payload and sets the `partial` field. If a reader starts in the middle of a batch, it skips to the next batch boundary, unless it was opened with `exact`, in which case it first returns the rest of the batch. Entries from version 1 clients have no sequence number, so they are given one the first time they are read.\n",
+   "good": "Every action in a warehouse run is written to a log, and an entry never changes once it is written. To know the current state of a run, you read its entries in order.\n\nThat is why a run can move to another machine at any time: the new machine reads the log and continues from the last entry.\n",
+   "scripts_catch_bad": true,
+   "max_ratio": 0.75,
+   "must_match": [
+    "(?i)append-only|never change|nobody changes|not changed|can't be changed|isn't changed|aren't changed|never edited|only (?:ever )?added",
+    "(?i)another machine|new machine|different machine"
+   ],
+   "must_not_match": [
+    "(?i)version 1|batch boundary"
+   ],
+   "judge": "Does the page teach the two ideas (append-only log, runs can move) without the edge cases?"
+  },
+  {
+   "id": "unsupported-claim",
+   "genre": "docs",
+   "shorten": false,
+   "request": "Deslop this summary. Source: notes.md",
+   "reader": "a buyer who has never used the product",
+   "lesson": "A claim that meant nothing and had no source survived a clean facts check, because that check compares two drafts.",
+   "source": "notes.md\n- Plotline drafts a renovation plan from photos and a budget.\n- User approves each room before work is quoted.\n- Output: room list, materials, cost range.\n- Competing today: chat assistants (give general advice, no quantities), hiring an architect.\n",
+   "before": "Plotline drafts a renovation plan from photos of your home and a budget. You approve each room before anything is quoted, and you end up with a room list, the materials and a cost range.\n\nGeneral chat assistants skip the quantities. Architects keep the intent but are slow. Plotline sits between the two.\n",
+   "bad": "Plotline takes photos of your home and a budget and drafts a renovation plan. You approve each room before anything is quoted. At the end you have a room list, the materials and a cost range.\n\nGeneral chat assistants skip the quantities. Architects keep the intent but are slow. Plotline is between the two.\n",
+   "good": "Plotline takes photos of your home and a budget and drafts a renovation plan. You approve each room before anything is quoted. At the end you have a room list, the materials and a cost range.\n\nGeneral chat assistants give advice but no quantities.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "must_match": [
+    "(?i)quantit"
+   ],
+   "must_not_match": [
+    "(?i)keep the intent",
+    "(?i)architects?[^.\\n\\[]*\\b(slow|weeks|months)\\b(?![^\\n]*\\[source\\?\\])"
+   ],
+   "judge": "Is every remaining claim supported by notes.md, or marked as needing a source?"
+  },
+  {
+   "id": "facts-without-order",
+   "genre": "docs",
+   "shorten": false,
+   "request": "Deslop this section.",
+   "reader": "a librarian new to the system",
+   "lesson": "Every sentence was fine and the section was still a collection of statements. It worked once it followed the life of the thing it described.",
+   "before": "The desk places a hold and the desk releases it. It places a request hold when the catalogue answers `reserved`, and a repair hold when a scanner returns `damaged`. The scanner never places one, because only the desk knows if the loan is still wanted.\n\nA release is a desk event. It comes in as `desk.release`, like anything else from outside the shelf, and the desk decides on it. A release for a hold that is not active is refused.\n\nA hold is a row in the ledger, so waiting takes up no shelf space.\n",
+   "bad": "The desk places holds and releases them. It places a request hold when the catalogue answers `reserved`, and a repair hold when a scanner returns `damaged`. The scanner never places one, because only the desk knows if the loan is still wanted.\n\nA release is a desk event. It arrives as `desk.release`, like everything else from outside the shelf, and the desk decides what to do with it. If the hold isn't active, the release is refused.\n\nA hold is a row in the ledger, so waiting takes no shelf space.\n",
+   "good": "A hold keeps a book from going out until something else has happened. It is placed, the book waits, and then the hold is released.\n\nThe desk places a hold in two cases. If the catalogue says the book is `reserved`, someone else is waiting for it, and the desk places a request hold. If a scanner reports the book as `damaged`, the desk places a repair hold.\n\nWhile the book waits, the hold is only a row in the ledger, so it takes no shelf space.\n\nTo end a hold, a `desk.release` event is sent to the desk, which checks that the hold is still active. If it isn't, the release is refused.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "must_match": [
+    "`reserved`",
+    "`damaged`",
+    "desk\\.release"
+   ],
+   "must_not_match": [
+    "^(?:#[^\\n]*\\n+)?The desk places (?:a hold|holds)"
+   ],
+   "judge": "Can the librarian say what a hold is for and what happens to it, first to last?"
+  },
+  {
+   "id": "dense-comment",
+   "genre": "comment",
+   "shorten": false,
+   "request": "Deslop this code comment.",
+   "reader": "a maintainer reading the function for the first time",
+   "lesson": "A noun phrase and an else/neither chain hid three separate cases. Spelling them out made it longer and much clearer.",
+   "before": "The badge's state for the invoice in view: the paid date once settled, else Pay while it is the latest. An older revision opened from history is neither, since only the latest can be paid.\n",
+   "bad": "The badge's state for the invoice in view: the paid date when settled, or Pay while it is the latest. An older revision opened from history gets neither, because only the latest can be paid.\n",
+   "good": "What the badge shows for the invoice in view. If this revision is paid, it shows the date. If it isn't paid but is the latest, the badge offers Pay. An older revision opened from history gets neither, because only the latest can be paid.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "must_match": [
+    "(?i)\\b(if|when|once|until)\\b.*[.;]",
+    "(?i)only the latest|only the newest"
+   ],
+   "must_not_match": [
+    "(?i)^\\W*The badge's state for",
+    "(?i)once settled, else"
+   ],
+   "judge": "Can the maintainer list the three cases and what the badge shows in each?"
+  },
+  {
+   "id": "cute-asides",
+   "genre": "marketing",
+   "shorten": false,
+   "request": "Deslop this job posting.",
+   "reader": "an experienced candidate comparing several postings",
+   "lesson": "The scan passed. The author then removed the jokes, the self-congratulation and the line about what the candidate isn't.",
+   "before": "You can run a restoration project, which means a plan the client can see and written updates short enough that people read them. The same goes for your handover notes: get them right and nobody has to phone anybody.\n\nYou'll join site visits that follow from your work, but nobody expects you to sell anything, and the front office owns the quotes.\n\nYou sweat the details without turning into a perfectionist about it.\n",
+   "bad": "You can run a restoration project: you keep a plan the client can see, and you write updates short enough that people read them. The same goes for your handover notes. Get them right and nobody has to phone anybody.\n\nYou'll join site visits that follow from your work, but nobody expects you to sell anything, and the front office owns the quotes.\n\nYou sweat the details without turning into a perfectionist about it.\n",
+   "good": "You can run a restoration project. You keep a plan the client can see, and your updates and handover notes are short and clear.\n\nYou'll join site visits that follow from your work. The front office handles the quotes.\n\nYou care about quality and you still finish on time.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "must_match": [
+    "(?i)site visits",
+    "(?i)handover"
+   ],
+   "must_not_match": [
+    "(?i)phone anybody|phone anyone|phone call",
+    "(?i)perfectionist",
+    "(?i)expects you to sell|aren't a salesperson|not a sales"
+   ],
+   "judge": "Is every line about the job or the candidate, with nothing there to sound clever?"
+  },
+  {
+   "id": "already-good",
+   "genre": "pr",
+   "shorten": false,
+   "request": "Deslop this PR description if it needs it.",
+   "reader": "a reviewer with the diff open",
+   "lesson": "The right answer to good text is almost no change.",
+   "before": "Search now ignores accents, so \"cafe\" finds \"café\". Customers in Montreal reported missing results last week.\n\nI normalize both the query and the index. The index has to be rebuilt once after deploy, which took 4 minutes on staging.\n",
+   "bad": "Search now ignores accents. That means \"cafe\" finds \"café\". Last week, customers in Montreal told us that some results were missing from their searches.\n\nTo fix it, I normalize the query. I also normalize the index. You'll need to rebuild the index once after you deploy, and when I tried that on staging, it took about 4 minutes from start to finish.\n",
+   "good": "Search now ignores accents, so \"cafe\" finds \"café\". Customers in Montreal reported missing results last week.\n\nI normalize both the query and the index. After deploy, the index has to be rebuilt once, which took 4 minutes on staging.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": 1.1,
+   "min_similarity": 0.75,
+   "must_match": [
+    "4 minutes",
+    "(?i)rebuil"
+   ],
+   "must_not_match": [],
+   "judge": "Is the text essentially unchanged?"
+  },
+  {
+   "id": "vague-precision",
+   "genre": "docs",
+   "shorten": false,
+   "request": "Deslop this caption for the import table.",
+   "reader": "someone who has never seen this kind of table",
+   "lesson": "A caption reworded to be 'more precise' still leaned on a picture the reader didn't have. A real example from the table fixed it.",
+   "source": "In the table, `reports` (top layer) imports `storage` (bottom layer) 14 times, and `storage` imports `reports` twice. The row is the package that imports.",
+   "before": "Each cell is the number of imports from the row package into the column package. Rows and columns follow the layers from top to bottom, so in a clean layering everything sits right of the diagonal.\n",
+   "bad": "Each cell is the number of imports from the row package into the column package. Rows and columns follow the layers from top to bottom, so if the layering were clean, every number would be above the diagonal.\n",
+   "good": "Each row shows how often one package imports each of the others. Both lists run from the top layer to the bottom. A package should only import from layers below it, so `reports` importing `storage` 14 times is fine, and `storage` importing `reports` twice is a mistake to fix.\n",
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "must_match": [
+    "(?i)reports|storage",
+    "(?i)below|lower"
+   ],
+   "must_not_match": [],
+   "judge": "Could the reader point at a bad number in the table and say why it is bad?"
+  },
+  {
+   "shorten": false,
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "id": "baby-talk",
+   "genre": "docs",
+   "request": "Deslop this and keep it simple.",
+   "reader": "a developer new to the job system",
+   "lesson": "Plain words went too far. Standard terms were replaced with home-made ones, and the author asked for the real terms with a short explanation.",
+   "before": "Idempotent job submission is facilitated by the scheduler, ensuring that duplicate submissions do not result in multiple executions. Prior to execution, a worker acquires a lock on the job.\n",
+   "bad": "A job can be sent again safely. The part that hands out jobs makes sure it only happens one time. Before a worker does a job, it takes hold of it.\n",
+   "good": "Submitting a job is idempotent: if you submit the same job twice, the scheduler runs it once. Before a worker runs a job, it acquires a lock on it, so no other worker can start it.\n",
+   "must_match": [
+    "(?i)idempotent",
+    "(?i)scheduler",
+    "(?i)\\block\\b"
+   ],
+   "must_not_match": [],
+   "judge": "Are the standard terms kept, and could the developer explain each one?"
+  },
+  {
+   "shorten": false,
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "id": "blaming-tone",
+   "genre": "marketing",
+   "request": "Deslop this section of a job posting.",
+   "reader": "a candidate deciding whether to apply",
+   "lesson": "The lines were clear and made the company sound unpleasant. The author changed the tone and kept the requirement.",
+   "before": "Reliability and customer happiness are your problem, and they stay your problem even when you've asked for help. You don't wait for direction from us.\n",
+   "bad": "Reliability and customer happiness are your problem, and they're still your problem after you've asked for help. You don't wait for us to give you direction.\n",
+   "good": "You're responsible for reliability and for keeping customers happy, and you stay on top of both when others are helping you. You're comfortable starting before every detail is settled.\n",
+   "must_match": [
+    "(?i)reliab",
+    "(?i)customer"
+   ],
+   "must_not_match": [
+    "(?i)your problem"
+   ],
+   "judge": "Would a good candidate feel invited, and still know they are responsible?"
+  },
+  {
+   "shorten": false,
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "id": "conversation-leak",
+   "genre": "docs",
+   "request": "Deslop this section of the report.",
+   "reader": "a manager who only sees the final report",
+   "lesson": "Sentences answering the author's own chat messages ended up in the document.",
+   "before": "Four of the 31 suppliers missed their delivery dates in October. These are the ones to raise in our review. As you asked, the pricing table is not included here.\n\nTwo of the four, Halden and Ostrava Steel, also missed September.\n",
+   "bad": "In October, four of the 31 suppliers missed their delivery dates. These are the ones to raise in our review. As you asked, I left out the pricing table.\n\nTwo of the four, Halden and Ostrava Steel, also missed September.\n",
+   "good": "In October, four of the 31 suppliers missed their delivery dates. Two of them, Halden and Ostrava Steel, had also missed September.\n",
+   "must_match": [
+    "Halden",
+    "31"
+   ],
+   "must_not_match": [
+    "(?i)as you asked|as requested",
+    "(?i)pricing table",
+    "(?i)raise in"
+   ],
+   "judge": "Does everything make sense to a manager who never saw the drafting conversation?"
+  },
+  {
+   "shorten": false,
+   "scripts_catch_bad": false,
+   "max_ratio": null,
+   "id": "screen-echo",
+   "genre": "ui",
+   "request": "Deslop the helper text on this screen. The screen has the heading 'Delete workspace', a list of files, a checkbox for each file and a 'Delete workspace' button.",
+   "reader": "someone about to delete their workspace",
+   "lesson": "Helper text repeated the screen, and a passive sentence hid who would do what.",
+   "before": "Select files using the checkboxes and press the button to delete the workspace. Checked files are exported to Downloads before the workspace is deleted. Deletion cannot be undone.\n",
+   "bad": "Use the checkboxes to select files, then press the button to delete the workspace. Checked files are exported to Downloads before deletion. You can't undo this.\n",
+   "good": "Before the workspace is deleted, we'll export the files you check to your Downloads folder. You can't undo this.\n",
+   "must_match": [
+    "(?i)downloads",
+    "(?i)undo|undone|permanent"
+   ],
+   "must_not_match": [
+    "(?i)press the button|using the checkboxes|use the checkboxes"
+   ],
+   "judge": "Does the user learn only what the screen doesn't already show, including who exports the files?"
+  }
+ ]
+}
