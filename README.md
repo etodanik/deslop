@@ -34,11 +34,13 @@ Plain-language standards such as Simple English and ISO 24495 fit text to one fo
 
 ## The pass
 
-1. Pick the genre and reader (chat, email, docs, code, essay, academic, fiction, marketing).
+1. Pick the genre and reader (chat, email, docs, pull request, code comment, interface copy, essay, academic, fiction, marketing).
 2. Scan the draft. The scanner lists each problem with the sentence it's in, the reviser's own model-family tells, and the reply's length against the question.
-3. Revise from the outside in: content, structure, sentence grammar, sentence length, word choice, punctuation.
-4. Re-scan against the original. This lists new flags, tells the revision added, and dropped facts (numbers, code, links, negations, hedges).
-5. Stop once the text is in the human range. A second tells-only pass made answers worse in a blind test (5–0).
+3. Settle the content: find the main point, cut what this reader doesn't need, put the rest in order, explain unfamiliar terms, and check that each claim means something and has a source.
+4. Revise from the outside in: padding, structure, sentence grammar, sentence length, word choice, punctuation.
+5. Re-scan against the original. This lists new flags, tells the revision added, and dropped facts. Losing a line like "this was not tested" fails the check, and so does a longer text when you asked for a shorter one.
+6. For longer explanations, have a fresh agent read the result cold and say what it couldn't follow.
+7. Stop once the text is in the human range. A second tells-only pass made answers worse in a blind test (5–0).
 
 `SKILL.md` has the full workflow.
 
@@ -49,6 +51,7 @@ The core tools need only Python 3:
 ```bash
 python3 scripts/slop_scan.py draft.md --agent --self claude --genre chat --prompt question.txt
 python3 scripts/slop_scan.py revised.md --before draft.md --self claude --genre chat
+python3 scripts/slop_scan.py revised.md --before draft.md --shorten --genre pr
 python3 scripts/check_invariants.py draft.md revised.md
 python3 scripts/slop_scan.py --list
 ```
@@ -64,7 +67,7 @@ The optional extras need a Python 3.12 venv with spaCy, torch, transformers and 
 | `SKILL.md` | the workflow Claude follows |
 | `references/` | pattern catalog, genre targets, tool reference, research notes, judge rubrics, derived data |
 | `scripts/` | scanner, facts checker, model-based tools, tell miner |
-| `evals/` | validation scripts, A/B tests, before/after samples, the bench viewer |
+| `evals/` | validation scripts, A/B tests, before/after samples, regression cases from real use (`python3 evals/run_cases.py`), the bench viewer |
 | `examples/` | hand-written before/after caricatures |
 | `sources/` | papers and raw datasets (local only; see `sources/MANIFEST.md`) |
 

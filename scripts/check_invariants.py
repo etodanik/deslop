@@ -3,6 +3,7 @@
 
     python3 check_invariants.py before.md after.md          # report; exit 1 if facts were dropped
     python3 check_invariants.py before.md after.md --json
+    python3 check_invariants.py before.md after.md --shorten --allow "Windows build was not tested"
 
 Compares two drafts and lists what the revision dropped or added among the things a style pass
 must not change:
@@ -13,9 +14,13 @@ must not change:
   names        capitalized names, ALLCAPS terms, identifiers (snake_case, camelCase, dotted.names)
   quotes       quoted strings
   negations    sentences whose meaning depends on not / never / no / without (content-word match)
+  caveats      sentences admitting that something was not run, not tested, skipped, unverified or
+               known to be broken ("The migration was not run against production data.")
   hedges       sentences carrying may / might / could / probably / usually / often ... (content-word match)
 
-Dropped numbers, code or links are errors (exit 1). Dropped names, quotes, negations and hedges are
+Dropped numbers, code, links or caveats are errors (exit 1). With --shorten, dropped numbers, code and
+links are listed as cuts to confirm instead, because shortening removes them by design; a dropped caveat
+is still an error. --allow TEXT marks a drop that contains TEXT as intended. Dropped names, quotes, negations and hedges are
 warnings: a style pass may legitimately remove a generic hedge, but every removal should be a choice.
 Standard library only.
 """
@@ -31,6 +36,24 @@ UNIT = r"(?:\s?(?:%|percent|ms|s|sec|seconds?|minutes?|mins?|hours?|days?|weeks?
 NEG = re.compile(r"\b(not|never|no|none|nothing|nobody|neither|nor|without|cannot)\b|n't\b", re.I)
 HEDGE = re.compile(r"\b(may|might|could|probably|possibly|perhaps|usually|often|typically|generally|likely|unlikely|"
                    r"sometimes|some|most|almost|roughly|about|approximately|around|seems?|appears?)\b", re.I)
+_TESTISH = r"(?:tests?|checks?|suites?|specs?|steps?|builds?|benchmarks?|jobs?)"
+_NOT = r"(?:not|never|n't)"
+CAVEAT = re.compile("|".join([
+    # "was not run", "hasn't been tested", "isn't verified yet"
+    rf"{_NOT}\s+(?:yet\s+|been\s+|be\s+|actually\s+|fully\s+){{0,3}}(?:re-?)?"
+    r"(?:tested|verified|checked|measured|benchmarked|reproduced|confirmed|validated|tried)\b",
+    rf"\b(?:was|were|been|be|have|has|had)\s?{_NOT}\s+(?:yet\s+|been\s+|actually\s+)*(?:re-?)?run\b",
+    # "I didn't run", "couldn't test"; not "doesn't confirm", which describes the subject
+    rf"\b(?:(?:did|could|can|have|has)\s?{_NOT}|unable\s+to)\s+"
+    r"(?:yet\s+|actually\s+)?(?:re-?)?(?:run|test|verify|check|benchmark|reproduce|validate|try)\b",
+    r"\b(?:untested|unverified|unconfirmed|unmeasured)\b",
+    r"\bwithout\s+(?:running|testing|verifying|checking)\b",
+    rf"\b{_TESTISH}\b[^.;]{{0,60}}\b(?:is|are|was|were|still|currently)\s+(?:\w+\s+)?(?:ignored|skipped|disabled|failing|flaky|broken)\b",
+    rf"\b(?:ignored|skipped|disabled|failing|flaky)\s+(?:\w+\s+){{0,2}}{_TESTISH}\b",
+    r"\bonly\s+(?:been\s+)?(?:tested|verified|checked|run)\b", r"\b(?:tested|verified|checked)\s+only\b",
+    r"\bknown\s+(?:issues?|limitations?|bugs?|problems?)\b",
+    r"\bno\s+(?:automated\s+)?(?:tests?|test\s+coverage)\s+(?:for|cover|yet)\b",
+]), re.I)
 STOP = set("""a an the and or but of in on at to from by with for as is are was were be been it its this that these
 those you your we our they their he she his her i my me not no never if then than so do does did can will would should
 could may might must have has had just also very more most some any all each""".split())
@@ -39,6 +62,14 @@ could may might must have has had just also very more most some any all each""".
 def _sentences(text: str) -> list[str]:
     t = re.sub(r"```.*?```", " ", text, flags=re.S)
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n", t) if s.strip()]
+
+
+def _caveat_sentences(text: str) -> list[str]:
+    """Sentences that carry a caveat. Hard-wrapped lines are joined first, so a wrapped caveat stays whole."""
+    t = re.sub(r"```.*?```", "\n\n", text, flags=re.S).replace("’", "'")
+    t = re.sub(r"\n[ \t]*(?:#|//|\*|--)[ \t]+(?=[a-z])", " ", t)     # a comment line that continues the one above
+    t = re.sub(r"\n(?!\s*\n|\s*(?:[-*+|#>]|\d+[.)])\s)", " ", t)
+    return [s for s in _sentences(_clean(t)) if CAVEAT.search(s)]
 
 
 def _cw(s: str) -> set[str]:
@@ -61,6 +92,7 @@ def _fence_lines(text: str) -> list[str]:
 
 
 def extract(text: str) -> dict:
+    raw = text
     fences = _fence_lines(text)
     text = _clean(text)
     body = re.sub(r"```.*?```", " ", text, flags=re.S)
@@ -70,7 +102,9 @@ def extract(text: str) -> dict:
     nums = []
     for m in re.finditer(rf"(?<![\w.:/])(\d[\d,.]*(?:\s?[-–]\s?\d[\d,.]*)?{UNIT}|{NUM_WORDS}{UNIT})(?![\w])", plain, re.I):
         v = m.group(0).lower().replace("–", "-").replace(" ", "").rstrip(".,")
-        if re.fullmatch(r"(one|half)", v):          # too common as pronoun/determiner
+        if re.fullmatch(r"(ones?|half)", v) or (          # too common as pronoun/determiner; also "the two"
+                re.fullmatch(NUM_WORDS, v) and re.search(r"\b(?:the|these|those)\s+$", plain[:m.start()], re.I)
+                and not re.match(r"\s+\w", plain[m.end():])):
             continue
         nums.append(v)
     names = set()
@@ -84,10 +118,11 @@ def extract(text: str) -> dict:
                 names.add(t)
     quotes = re.findall(r"[\"“]([^\"”\n]{3,80})[\"”]", plain)
     sents = _sentences(text)
+    caveats = _caveat_sentences(raw)
     negs = [s for s in sents if NEG.search(s)]
     hedges = [s for s in sents if HEDGE.search(s)]
     return {"numbers": nums, "code": code + fences, "links": links, "names": sorted(names),
-            "quotes": quotes, "negations": negs, "hedges": hedges}
+            "quotes": quotes, "negations": negs, "hedges": hedges, "caveats": caveats}
 
 
 def _sentence_kept(s: str, pool: list[str], thresh: float = 0.5) -> bool:
@@ -99,7 +134,9 @@ def _sentence_kept(s: str, pool: list[str], thresh: float = 0.5) -> bool:
     return any(len(c & _cw(p)) / len(c) >= thresh for p in pool)
 
 
-def compare(before: str, after: str) -> dict:
+def compare(before: str, after: str, allow: list[str] | None = None, shorten: bool = False) -> dict:
+    """allow: substrings of drops that are intended. shorten: dropped numbers/code/links are cuts to
+    confirm, not errors."""
     b, a = extract(before), extract(after)
     out = {}
     for k in ("numbers", "code", "links", "names", "quotes"):
@@ -120,15 +157,33 @@ def compare(before: str, after: str) -> dict:
     for k in ("negations", "hedges"):
         out[k] = {"dropped": [s for s in b[k] if not _sentence_kept(s, a[k])],
                   "added": [s for s in a[k] if not _sentence_kept(s, b[k])]}
-    out["errors"] = sum(len(out[k]["dropped"]) for k in ("numbers", "code", "links"))
+    # A caveat may be reworded a lot ("is ignored and was not run" -> "wasn't run"), so match it loosely.
+    out["caveats"] = {"dropped": [s for s in b["caveats"] if not _sentence_kept(s, a["caveats"], 0.34)],
+                      "added": [s for s in a["caveats"] if not _sentence_kept(s, b["caveats"], 0.34)]}
+    allowed = [x.lower().replace("’", "'").strip() for x in allow or [] if x.strip()]
+    out["allowed"] = []
+    for k in KINDS:
+        hit = [x for x in out[k]["dropped"] if any(y in x.lower().replace("’", "'") for y in allowed)]
+        out[k]["dropped"] = [x for x in out[k]["dropped"] if x not in hit]
+        out["allowed"] += [f"{k}: {x}" for x in hit]
+    soft = ("numbers", "code", "links") if shorten else ()
+    out["cuts"] = sum(len(out[k]["dropped"]) for k in soft)
+    out["errors"] = sum(len(out[k]["dropped"]) for k in ("numbers", "code", "links", "caveats") if k not in soft)
     out["warnings"] = sum(len(out[k]["dropped"]) for k in ("names", "quotes", "negations", "hedges"))
     return out
 
 
+KINDS = ("caveats", "numbers", "code", "links", "names", "quotes", "negations", "hedges")
+
+
 def render(res: dict, brief: bool = False) -> str:
-    lines = [f"INVARIANTS errors={res['errors']} (dropped numbers/code/links), warnings={res['warnings']} "
+    lines = [f"INVARIANTS errors={res['errors']} (dropped numbers/code/links/caveats), warnings={res['warnings']} "
              f"(dropped names/quotes/negations/hedges)"]
-    for k in ("numbers", "code", "links", "names", "quotes", "negations", "hedges"):
+    if res.get("cuts"):
+        lines[0] += f", cuts to confirm={res['cuts']} (numbers/code/links)"
+    if res["caveats"]["dropped"]:
+        lines.append("  LOST CAVEAT: the reader will no longer know this. Put it back, or pass --allow and tell the user.")
+    for k in KINDS:
         d, ad = res[k]["dropped"], res[k]["added"]
         if not d and not (ad and not brief):
             continue
@@ -138,6 +193,8 @@ def render(res: dict, brief: bool = False) -> str:
             lines.append(f"  added {k}: " + " | ".join(x[:90] for x in ad[:8]))
         elif ad and k in ("numbers", "names"):
             lines.append(f"  ADDED {k} (check it is not invented): " + " | ".join(x[:60] for x in ad[:6]))
+    if res.get("allowed"):
+        lines.append("  removed on purpose (tell the user): " + " | ".join(x[:100] for x in res["allowed"][:12]))
     return "\n".join(lines)
 
 
@@ -146,8 +203,15 @@ def main(argv=None):
     ap.add_argument("before")
     ap.add_argument("after")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--shorten", action="store_true", help="the user asked for shorter text: list dropped numbers/code/links as cuts")
+    ap.add_argument("--allow", action="append", metavar="TEXT", help="a drop containing TEXT is intended (repeatable)")
     a = ap.parse_args(argv)
-    res = compare(open(a.before, encoding="utf-8").read(), open(a.after, encoding="utf-8").read())
+    texts = [open(p, encoding="utf-8").read() for p in (a.before, a.after)]
+    for p, t in zip((a.before, a.after), texts):
+        if not re.search(r"\w", t):
+            print(f"check_invariants: {p} is empty, so nothing was checked", file=sys.stderr)
+            return 2
+    res = compare(*texts, allow=a.allow, shorten=a.shorten)
     print(json.dumps(res, indent=2) if a.json else render(res))
     return 1 if res["errors"] else 0
 

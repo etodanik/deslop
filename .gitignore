@@ -1,3 +1,5 @@
+# Real excerpts from private work, used as local regression cases.
+evals/cases/private/
 # Third-party text kept for local analysis only (see sources/MANIFEST.md); not redistributable.
 sources/raw/
 sources/papers/

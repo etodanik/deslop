@@ -48,7 +48,22 @@ A single text can show both. Fixing A by cutting words can push it into B. Fixin
 *Move:* state the main claim first, and add the concession after it if it's relevant. `metric: concessive_frames`
 
 **1.7 Abstraction where an example should be.** The survey found fewer proper nouns, dates, numbers and personal references in AI text.
-*Move:* pull specifics from the source to the front. If there are none, flag `[example needed]`. Never invent one. `metric: specificity`
+*Move:* pull specifics from the source to the front. If there are none, flag `[example needed]`. Never invent one. A detail has to serve the main point: a random true one is no better than an abstraction. `metric: specificity`
+
+**1.8 Riddle sentences.** Example: "The export had to be built twice." The grammar is fine and the words are plain, but the reader is left asking why, how or which.
+*Move:* answer the question in the same sentence, even if it gets longer ("There are two export functions, because the old clients can't read the new format"), or cut the sentence.
+
+**1.9 Leftovers from the working conversation.** Examples: "These are the ones we should bring up", "as requested, without the pricing table", "the dates are for our own planning". They answer something said while drafting, and the final reader wasn't there.
+*Move:* delete anything that only makes sense to someone who was in the conversation or on the team.
+
+**1.10 Describing what the reader can already see.** Examples: "Choose a plan and press Continue" above a plan picker with a Continue button; a caption that repeats its chart's title; a lead-in that lists the headings below it.
+*Move:* delete it, or replace it with what the reader can't see: a consequence, a limit, a reason.
+
+**1.11 Blame, threat or refusal where a fact would do.** Examples: "These problems are yours", "You can't use a shared folder." In a job post, notice, error or sales page the reader takes it personally.
+*Move:* read each line as the person it's addressed to. Say what is true or possible ("Choose a folder that only you use"). Keep real warnings, and don't soften them until they're vague.
+
+**1.12 Clever asides.** Examples: "get them right and nobody has to phone anybody", "without turning into a perfectionist about it", a line about what the reader *isn't*. They show off the writer and tell the reader nothing. Scans pass them.
+*Move:* delete the aside and keep the requirement or fact it was attached to. Rewording it keeps the problem. A joke the user wrote themselves stays.
 
 ---
 
@@ -165,13 +180,16 @@ In information-structure terms (Halliday; Chafe), these sentences add no new inf
 *Move:* when a text calls one thing by several names, pick one and repeat it. Vary repeated *phrases and sentence shapes*, not the names of things. `metric: lexical_diversity` (compare MTLD against the human 85.6 reference or a `--baseline`), `metric: repeated_ngrams`
 
 **6.2b Long words.** AI web prose averages 5.2–5.7 letters per word, humans 4.9 (Graphite). This tracks nominalization and Latinate vocabulary.
-*Move:* use the short word where the short word has the same meaning ("use" for "utilize", "help" for "facilitate", "about" for "approximately"). Skip this in academic and code genres, where long terms are required. `metric: word_length`
+*Move:* use the short word where the short word has the same meaning ("use" for "utilize", "help" for "facilitate", "about" for "approximately"). Skip this in academic and code genres, where long terms are required. A standard term of the field always stays (see 6.2e). `metric: word_length`
 
 **6.2c Intensifiers.** Examples: "absolutely", "incredibly", "entirely", "highly", "precisely", "every single", "enormously" (Gemini ≈13× human).
 *Move:* delete them. If the claim needs strengthening, add a fact. `metric: intensifiers`
 
 **6.2d Mannered substitutions.** A figurative or "writerly" phrase where a plain one would do: "a dial worth turning" (for "a parameter worth varying"), "earns its place", "doing the heavy lifting", "load-bearing", "sits upstream of". Graphite's LLM judge scores Opus 5 and Gemini 3.1 at about 2.5× human.
 *Move:* use the literal phrase. Keep a metaphor only if it explains something the literal phrase can't. `metric: mannered_frames` (regex proxy; the real measure needs a judge)
+
+**6.2e Baby talk for a term that exists.** Examples: "the thing that hands out jobs" (scheduler), "it takes the run's turn" (acquires the lock), "a write that can be sent again" (idempotent), toy analogies. Simplifying isn't dumbing down, and home-made names are harder to look up. This is the usual damage from taking "use short words" too far.
+*Move:* use the standard term, and explain it in a few plain words if this reader may not know it: "Writes are idempotent, so sending one twice has the same effect as sending it once." This isn't a word ban: *hold*, *take* and *part* are fine when they are the accurate word.
 
 **6.3 Missing involved-register words.** AI text under-uses *I, my, you, it, this*, *say*, sensory verbs (*look, hear, read*), feeling words, *might/would/could*, particles (*up, out, off*), idioms, and in casual genres contractions and the occasional mild profanity.
 *Move:* where the genre is involved (chat, blog, email, personal essay), use them naturally. Don't force them into formal genres. `metric: pronouns`, `metric: contractions`, `metric: stance`

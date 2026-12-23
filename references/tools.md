@@ -13,6 +13,8 @@ python3 scripts/slop_scan.py draft.md -m participial_clauses --hits 20   # one m
 python3 scripts/slop_scan.py --list                          # every metric, its threshold, what it measures
 ```
 
+Exit codes: 0 when the check ran, 1 with `--before` when facts or caveats were dropped (or `--shorten` text isn't shorter), 2 when a file has no words to scan. Word counts leave out headings, tables and code.
+
 From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_length", Doc(text))`.
 
 | Flag | What it does | Evidence |
@@ -22,7 +24,9 @@ From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_l
 | `--before FILE` | Regression mode: fixed / still flagged / newly flagged metrics, word length and MTLD moving toward or away from human, own-family tells the revision added (with `--self`), and a facts check | Caught "close that gap" (85×) and other added tells in this repo's own rewrites |
 | `--prompt Q` | Enables `request_fit`: restated question, closing recap, length and length ratio against HC3 human medians | Length vs the ask is the request signal that grew across generations (human 142 words, ChatGPT-3.5 183, Claude 294 on the same questions). In the A/B neither arm shortened toward it, so *you* have to act on it |
 | `--durable` | Only the checks that held for every model in both Graphite and ELEPHANT | See `research.md` |
-| `--genre` | chat, code, docs, email, essay, academic, fiction, marketing thresholds | |
+| `--shorten` | With `--before`: the user asked for shorter text. Exits 1 if the revision isn't shorter, and lists dropped numbers, code and links as cuts to confirm instead of errors | In five weeks of use, 17 of 24 measured passes made the text longer, though about half the requests asked for shorter or simpler |
+| `--allow TEXT` | With `--before`: a dropped fact or caveat containing TEXT was removed on purpose. Repeatable. The report lists these so you can tell the user | |
+| `--genre` | chat, code, pr, comment, ui, docs, email, essay, academic, fiction, marketing thresholds | `pr`, `comment` and `ui` are set by hand, with no human corpus behind them |
 | `--baseline FILE` | Deltas against a human sample (voice anchor); enables `unattested_bigrams`, `js_divergence` | |
 | `--spacy` | Parser-based noun stacks, dependency length, dropped relativizers, inanimate agents. `.venv/bin/python` | Chat, code and agent output only. In article prose, models score *below* humans on these |
 | `--no-refs` | Hides Graphite reference values (`ref: human 4.9 \| opus5 5.2 \| …`) | |
@@ -34,10 +38,10 @@ From Python: `from slop_scan import Doc, run_metric, METRICS; run_metric("word_l
 ## check_invariants.py: did the revision keep the facts?
 
 ```bash
-python3 scripts/check_invariants.py draft.md revised.md     # exit 1 if numbers, code or links were dropped
+python3 scripts/check_invariants.py draft.md revised.md     # exit 1 if caveats, numbers, code or links were dropped
 ```
 
-Dropped numbers, code spans and links are errors. Dropped names, quotes, negations and hedges are warnings: a pass may remove a generic hedge, but on purpose. Also flags *added* numbers and names, to catch invented facts. `--before` includes it.
+Dropped caveats, numbers, code spans and links are errors. A caveat is a sentence saying that something was not run, not tested, skipped, unverified or known to be broken. It counts as kept if a reworded version survives. `--shorten` and `--allow` work as in `slop_scan.py`. Dropped names, quotes, negations and hedges are warnings: a pass may remove a generic hedge, but on purpose. Also flags *added* numbers and names, to catch invented facts. `--before` includes it.
 
 Evidence: on this repo's first eight rewrites it found real losses (`--insecure`, the `PUT /orders/123` example, "200 requests in two seconds", "400 seconds", `medium: Memory`) once list numbering and reformatted code stopped producing false alarms. In the A/B neither arm dropped a fact, so its benefit there was zero. Keep it as a cheap safety net.
 
@@ -64,6 +68,14 @@ python3 scripts/judge_prompt.py --rubric validation --prompt question.txt --resp
 
 This fills ELEPHANT's CC0 judge rubrics (`references/judges/elephant_sycophancy.md`). Hand the output to a fresh subagent that hasn't seen your draft, and it answers with one digit. Checked against ELEPHANT's GPT-4o labels on 40 blind items: **validation agreement 90% (κ 0.80) and indirectness 95% (κ 0.90): use these. Framing 74% (κ 0.02, chance level): don't use it.** Models score far above humans on both rubrics that held up (validation 0.50–0.81 vs 0.21; indirectness 0.53–0.98 vs 0.21).
 
+## judge_prompt.py --rubric cold-read: can a newcomer follow it?
+
+```bash
+python3 scripts/judge_prompt.py --rubric cold-read --response revised.md --reader "an engineer new to this project"
+```
+
+This builds a prompt for a fresh subagent that has seen neither the draft nor the source (`references/judges/cold_read.md`). It reports what the text taught it, what it couldn't follow, claims with no meaning or source, ordering problems and cuts. It isn't validated against human labels.
+
 ## mine_tells.py and build_tell_lexicon.py: refresh the fingerprints
 
 ```bash
@@ -75,4 +87,4 @@ Tells churn between releases: 55–72% change per version in Graphite's data. Mi
 
 ## Validation harnesses (`evals/`)
 
-`validate_graphite.py`, `validate_hc3.py`, `validate_elephant.py`, `validate_deep.py`, `evaluate_ab.py`, `build_viewer.py` (bench). Sources and refresh commands: `sources/MANIFEST.md`.
+`validate_graphite.py`, `validate_hc3.py`, `validate_elephant.py`, `validate_deep.py`, `evaluate_ab.py`, `build_viewer.py` (bench). `run_cases.py` checks the scripts against revisions that failed in real use, and grades new revisions of the same drafts. Sources and refresh commands: `sources/MANIFEST.md`.
